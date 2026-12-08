@@ -191,11 +191,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#f0f8ff',
     borderTopLeftRadius: 40,
     borderTopRightRadius: 40,
-    paddingTop: 28,
+    paddingTop: 50,
   },
   cardIngredientSlider: {
     marginTop: 8,
-    paddingLeft: 12,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -224,7 +223,6 @@ const styles = StyleSheet.create({
   itemCounterContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginLeft: 22,
     paddingHorizontal: 28,
   },
   itemCountText: {

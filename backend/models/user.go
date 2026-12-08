@@ -4,7 +4,7 @@ type User struct {
 	ID           uint   `gorm:"primaryKey" json:"id"`
 	UserName     string `json:"user_name"`
 	Email        string `gorm:"unique" json:"email"`
-	PasswordHash string `json:"-"` // პაროლის ჰეში არ შედის JSON პასუხებში
+	PasswordHash string `json:"-"`
 	ProfileImage []byte `gorm:"type:longblob" json:"profile_image,omitempty"`
 }
 
@@ -12,7 +12,7 @@ type UserResponse struct {
 	ID           uint   `json:"id"`
 	UserName     string `json:"user_name"`
 	Email        string `json:"email"`
-	ProfileImage string `json:"profile_image,omitempty"` // Base64 დაშიფრულია
+	ProfileImage string `json:"profile_image,omitempty"`
 }
 
 type RegisterRequest struct {

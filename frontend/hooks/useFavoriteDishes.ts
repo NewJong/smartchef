@@ -21,7 +21,6 @@ export function useFavoriteDishes(email: string, isLoggedIn: boolean, isFocused 
           } else {
             setFavoriteDishes([]);
           }
-          // console.log("SERVER RESPONSE", data);
         } catch (error) {
           console.error("Error loading favorite dishes:", error);
           setFavoriteDishes([]);

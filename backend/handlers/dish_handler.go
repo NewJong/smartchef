@@ -32,23 +32,23 @@ func GetAllDishes(c *fiber.Ctx) error {
 		dishWithIngredients := models.DishWithIngredients{
 			Dish: dish,
 		}
-		
+
 		if len(dish.Image) > 0 {
 			dishResponse := convertDishToResponse(dish)
 
 			imageBytes, _ := base64.StdEncoding.DecodeString(dishResponse.Image)
 			dishWithIngredients.Dish = models.Dish{
-				ID:                dishResponse.ID,
-				Name:              dishResponse.Name,
-				PreparationTime:   dishResponse.PreparationTime,
-				Calories:          dishResponse.Calories,
-				Fats:              dishResponse.Fats,
-				Carbs:             dishResponse.Carbs,
-				Proteins:          dishResponse.Proteins,
-				Category:          dishResponse.Category,
-				Image:             imageBytes, 
-				CreatedAt:         dishResponse.CreatedAt,
-				Instruction:       dishResponse.Instruction,
+				ID:              dishResponse.ID,
+				Name:            dishResponse.Name,
+				PreparationTime: dishResponse.PreparationTime,
+				Calories:        dishResponse.Calories,
+				Fats:            dishResponse.Fats,
+				Carbs:           dishResponse.Carbs,
+				Proteins:        dishResponse.Proteins,
+				Category:        dishResponse.Category,
+				Image:           imageBytes,
+				CreatedAt:       dishResponse.CreatedAt,
+				Instruction:     dishResponse.Instruction,
 			}
 		}
 
@@ -61,7 +61,7 @@ func GetAllDishes(c *fiber.Ctx) error {
 
 			var imageBase64 string
 			if ingredient.Image != nil {
-				imageBase64 = base64.StdEncoding.EncodeToString(ingredient.Image)
+				imageBase64 = models.IngredientImagePath(ingredient.ID)
 			}
 
 			dishWithIngredients.Ingredients = append(dishWithIngredients.Ingredients, models.IngredientDetails{
@@ -109,21 +109,21 @@ func GetDishesByCategory(c *fiber.Ctx) error {
 		dishWithIngredients := models.DishWithIngredients{
 			Dish: dish,
 		}
-		
+
 		if len(dish.Image) > 0 {
 			dishWithIngredients.Dish.Image = nil
 			dishResponse := convertDishToResponse(dish)
 			dishWithIngredients.Dish = models.Dish{
-				ID:                dishResponse.ID,
-				Name:              dishResponse.Name,
-				PreparationTime:   dishResponse.PreparationTime,
-				Calories:          dishResponse.Calories,
-				Fats:              dishResponse.Fats,
-				Carbs:             dishResponse.Carbs,
-				Proteins:          dishResponse.Proteins,
-				Category:          dishResponse.Category,
-				CreatedAt:         dishResponse.CreatedAt,
-				Instruction:       dishResponse.Instruction,
+				ID:              dishResponse.ID,
+				Name:            dishResponse.Name,
+				PreparationTime: dishResponse.PreparationTime,
+				Calories:        dishResponse.Calories,
+				Fats:            dishResponse.Fats,
+				Carbs:           dishResponse.Carbs,
+				Proteins:        dishResponse.Proteins,
+				Category:        dishResponse.Category,
+				CreatedAt:       dishResponse.CreatedAt,
+				Instruction:     dishResponse.Instruction,
 			}
 		}
 
@@ -136,7 +136,7 @@ func GetDishesByCategory(c *fiber.Ctx) error {
 
 			var imageBase64 string
 			if len(ingredient.Image) > 0 {
-				imageBase64 = base64.StdEncoding.EncodeToString(ingredient.Image)
+				imageBase64 = models.IngredientImagePath(ingredient.ID)
 			}
 
 			dishWithIngredients.Ingredients = append(dishWithIngredients.Ingredients, models.IngredientDetails{
@@ -183,23 +183,23 @@ func SearchDishesByName(c *fiber.Ctx) error {
 		dishWithIngredients := models.DishWithIngredients{
 			Dish: dish,
 		}
-		
+
 		if len(dish.Image) > 0 {
 			dishWithIngredients.Dish.Image = nil
 			dishResponse := convertDishToResponse(dish)
 			imageBytes, _ := base64.StdEncoding.DecodeString(dishResponse.Image)
 			dishWithIngredients.Dish = models.Dish{
-				ID:                dishResponse.ID,
-				Name:              dishResponse.Name,
-				PreparationTime:   dishResponse.PreparationTime,
-				Calories:          dishResponse.Calories,
-				Fats:              dishResponse.Fats,
-				Carbs:             dishResponse.Carbs,
-				Proteins:          dishResponse.Proteins,
-				Category:          dishResponse.Category,
-				Image:             imageBytes, 
-				CreatedAt:         dishResponse.CreatedAt,
-				Instruction:       dishResponse.Instruction,
+				ID:              dishResponse.ID,
+				Name:            dishResponse.Name,
+				PreparationTime: dishResponse.PreparationTime,
+				Calories:        dishResponse.Calories,
+				Fats:            dishResponse.Fats,
+				Carbs:           dishResponse.Carbs,
+				Proteins:        dishResponse.Proteins,
+				Category:        dishResponse.Category,
+				Image:           imageBytes,
+				CreatedAt:       dishResponse.CreatedAt,
+				Instruction:     dishResponse.Instruction,
 			}
 		}
 
@@ -212,7 +212,7 @@ func SearchDishesByName(c *fiber.Ctx) error {
 
 			var imageBase64 string
 			if len(ingredient.Image) > 0 {
-				imageBase64 = base64.StdEncoding.EncodeToString(ingredient.Image)
+				imageBase64 = models.IngredientImagePath(ingredient.ID)
 			}
 
 			dishWithIngredients.Ingredients = append(dishWithIngredients.Ingredients, models.IngredientDetails{
@@ -231,16 +231,16 @@ func SearchDishesByName(c *fiber.Ctx) error {
 
 func convertDishToResponse(dish models.Dish) models.DishResponse {
 	response := models.DishResponse{
-		ID:                dish.ID,
-		Name:              dish.Name,
-		PreparationTime:   dish.PreparationTime,
-		Calories:          dish.Calories,
-		Fats:              dish.Fats,
-		Carbs:             dish.Carbs,
-		Proteins:          dish.Proteins,
-		Category:          dish.Category,
-		CreatedAt:         dish.CreatedAt,
-		Instruction:       dish.Instruction,
+		ID:              dish.ID,
+		Name:            dish.Name,
+		PreparationTime: dish.PreparationTime,
+		Calories:        dish.Calories,
+		Fats:            dish.Fats,
+		Carbs:           dish.Carbs,
+		Proteins:        dish.Proteins,
+		Category:        dish.Category,
+		CreatedAt:       dish.CreatedAt,
+		Instruction:     dish.Instruction,
 	}
 
 	if len(dish.Image) > 0 {

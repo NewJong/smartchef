@@ -181,12 +181,12 @@ func SetupRoutes(app *fiber.App) {
 	cartRoutes.Get("/get", middleware.AuthRequired(), handlers.GetUserCart)
 
 	cartRoutes.Delete("/remove-all-ingredients", middleware.AuthRequired(), handlers.RemoveAllIngredientsCart)
- 
- 	cartRoutes.Put("update-quantity", middleware.AuthRequired(), handlers.UpdateQuantityCart)
+
+	cartRoutes.Put("update-quantity", middleware.AuthRequired(), handlers.UpdateQuantityCart)
 
 	statRoutes := app.Group("/statistics")
- 
- 	statRoutes.Get("/get/:user_id", middleware.AuthRequired(), handlers.GetStatistics)
- 	statRoutes.Post("/add", middleware.AuthRequired(), handlers.AddStatistics)
- 	statRoutes.Delete("/remove", middleware.AuthRequired(), handlers.RemoveStatistics)
+
+	statRoutes.Get("/get/:user_id", middleware.AuthRequired(), handlers.GetStatistics)
+	statRoutes.Post("/add", middleware.AuthRequired(), handlers.AddStatistics)
+	statRoutes.Delete("/remove", middleware.AuthRequired(), handlers.RemoveStatistics)
 }

@@ -51,7 +51,11 @@ export default function HomeScreen() {
   }
 
   return (
-    <View style={styles.mainContainer}>
+    <ScrollView
+      style={styles.mainContainer}
+      contentContainerStyle={styles.mainContent}
+      showsVerticalScrollIndicator={false}
+    >
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <Ionicons
@@ -79,7 +83,6 @@ export default function HomeScreen() {
 
       <View style={styles.featuredDishes}>
         <ThemedText type="title">Featured</ThemedText>
-        {/* <ViewAllButton sort="calories_asc" /> */}
       </View>
 
       <ScrollView
@@ -145,15 +148,18 @@ export default function HomeScreen() {
           )}
         />
       )}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   mainContainer: {
     flex: 1,
-    paddingTop: 50,
     backgroundColor: '#f0f8ff',
+  },
+  mainContent: {
+    paddingTop: 50,
+    paddingBottom: 24,
   },
   header: {
     flexDirection: 'row',
@@ -177,9 +183,11 @@ const styles = StyleSheet.create({
     paddingVertical: 4
   },
   featuredContainer: {
+    flexGrow: 0,
     paddingLeft: 28,
     marginTop: 8,
-    paddingTop: 8
+    paddingTop: 8,
+    paddingBottom: 8,
   },
   featuredText: {
     marginBottom: 16,
@@ -190,7 +198,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 16,
     paddingHorizontal: 28,
-    marginTop: 8,
+    marginTop: 28,
   },
   textNewDishes: {
     flexDirection: 'row',
@@ -198,7 +206,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 28,
     marginBottom: 12,
-    marginTop: 24,
+    marginTop: 28,
   },
   newDishesContainer: {
     paddingHorizontal: 28,

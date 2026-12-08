@@ -43,7 +43,7 @@ const createChatSession = async (prompt: string): Promise<string> => {
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: 'llama3-70b-8192',
+        model: 'openai/gpt-oss-120b',
         messages: [
           {
             role: 'user',
@@ -51,7 +51,8 @@ const createChatSession = async (prompt: string): Promise<string> => {
           },
         ],
         temperature: 0.7,
-        max_tokens: 1000,
+        max_tokens: 2500,
+        reasoning_effort: 'low',
       }),
     });
 

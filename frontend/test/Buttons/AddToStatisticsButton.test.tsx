@@ -34,7 +34,6 @@ describe('AddToStatisticsButton Component', () => {
   });
 
   it('logs an error if fetchData rejects', async () => {
-    // Mock an error response
     const error = new Error('Network error');
     (fetchData as jest.Mock).mockRejectedValue(error);
     const consoleSpy = jest.spyOn(console, 'error').mockImplementation();

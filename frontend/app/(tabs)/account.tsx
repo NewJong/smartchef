@@ -86,7 +86,7 @@ export default function AccountScreen() {
         sortOption={sortOption}
         onChange={(option: SortOption) => setSortOption(option)}
         onToggle={() => setFiltersVisible(prev => !prev)}
-        style={{ top: 120, left: 220 }}
+        style={{ top: 272, right: 24 }}
       />
       <StatisticsModal
         visible={statisticsVisible}

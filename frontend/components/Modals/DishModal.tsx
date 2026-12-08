@@ -27,6 +27,12 @@ interface Props {
   initiallyFavorite: boolean;
 }
 
+const splitSteps = (text: string = ''): string[] =>
+  text
+    .split(/Step\s*\d+\s*[:.]?/i)
+    .map(t => t.trim())
+    .filter(Boolean);
+
 const DishModal: React.FC<Props> = ({
   visible,
   onClose,
@@ -153,9 +159,22 @@ const DishModal: React.FC<Props> = ({
               ) : (
                 <>
                   <ThemedText type="subtitle">Instructions</ThemedText>
-                  <Text style={styles.instructionsText}>
-                    {dish.instruction}
-                  </Text>
+                  {splitSteps(dish.instruction).length > 1 ? (
+                    <View style={styles.stepsList}>
+                      {splitSteps(dish.instruction).map((step, i) => (
+                        <View key={i} style={styles.stepRow}>
+                          <View style={styles.stepBadge}>
+                            <Text style={styles.stepBadgeText}>{i + 1}</Text>
+                          </View>
+                          <Text style={styles.stepText}>{step}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : (
+                    <Text style={styles.instructionsText}>
+                      {dish.instruction}
+                    </Text>
+                  )}
                 </>
               )}
             </View>
@@ -315,6 +334,35 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 
+  stepsList: {
+    marginVertical: 16,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 14,
+  },
+  stepBadge: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#70B9BE',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+    marginTop: 1,
+  },
+  stepBadgeText: {
+    color: '#fff',
+    fontWeight: 'bold',
+    fontSize: 13,
+  },
+  stepText: {
+    flex: 1,
+    fontSize: 16,
+    color: '#4a5a63',
+    lineHeight: 24,
+  },
   instructionsText: {
     fontSize: 16,
     color: '#748189',

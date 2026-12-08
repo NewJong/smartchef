@@ -1,13 +1,15 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+export const SERVER_IP = "localhost";
+export const API_URL = `http://${SERVER_IP}:8888`;
+
 export const fetchData = async (
     endpoint: string,
     method: string = "GET",
     body: any = null,
   ) => {
     try {
-      const serverIP = "192.168.3.35"; 
-      const url = `http://${serverIP}:8888/${endpoint}`;
+      const url = `${API_URL}/${endpoint}`;
 
       const token = await AsyncStorage.getItem('token');
 
@@ -20,7 +22,6 @@ export const fetchData = async (
       body: body ? JSON.stringify(body) : null,
       };
       
-      // console.log("Request:", { url, options });
       const start = Date.now();
       const response = await fetch(url, options);
       if (!response.ok) {
@@ -29,10 +30,8 @@ export const fetchData = async (
       const end = Date.now() - start;
       console.log("Response time:", end, "ms");
       const data = await response.json();
-      // console.log("Data from the server:", data);
       return data;
     } catch (error) {
-      // console.error("Error loading data:", error);
       return null;
     }
   };

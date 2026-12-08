@@ -1,18 +1,18 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   FlatList,
   View,
   Image,
   Text,
   StyleSheet,
-  Dimensions,
   TouchableOpacity,
+  useWindowDimensions,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
 } from 'react-native';
 import { convertBase64ToImage } from '@/constants/convertB64Image';
 import { CartIngredients } from '@/interfaces/CartIngredients';
 import { Ionicons } from '@expo/vector-icons';
-
-const { width: screenWidth } = Dimensions.get('window');
 
 interface Props {
   pages: CartIngredients[][];
@@ -27,18 +27,29 @@ const CartIngredientsSlider: React.FC<Props> = ({
   onSelectIngredient,
   onUpdateQuantity,
 }) => {
+  const { width: pageWidth } = useWindowDimensions();
+  const [pageIndex, setPageIndex] = useState(0);
+
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const index = Math.round(e.nativeEvent.contentOffset.x / pageWidth);
+    if (index !== pageIndex) setPageIndex(index);
+  };
+
   return (
+    <View>
     <FlatList
       data={pages}
       horizontal
       pagingEnabled
       keyExtractor={(_, index) => `page-${index}`}
       showsHorizontalScrollIndicator={false}
-      snapToInterval={screenWidth}
+      snapToInterval={pageWidth}
       decelerationRate="fast"
+      onScroll={onScroll}
+      scrollEventThrottle={32}
       style={{ flexGrow: 0 }}
       renderItem={({ item }) => (
-        <View style={styles.page}>
+        <View style={[styles.page, { width: pageWidth }]}>
           {item.map(ingredient => {
             const isSelected = selectedIngredients.some(
               selectedItem =>
@@ -94,6 +105,17 @@ const CartIngredientsSlider: React.FC<Props> = ({
         </View>
       )}
     />
+    {pages.length > 1 && (
+      <View style={styles.dots}>
+        {pages.map((_, i) => (
+          <View
+            key={i}
+            style={[styles.dot, i === pageIndex && styles.dotActive]}
+          />
+        ))}
+      </View>
+    )}
+    </View>
   );
 };
 
@@ -101,12 +123,27 @@ export default CartIngredientsSlider;
 
 const styles = StyleSheet.create({
   page: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 20,
     paddingTop: 8,
-    paddingBottom: 24,
+    paddingBottom: 8,
+  },
+  dots: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#c9d6dd',
+    marginHorizontal: 4,
+  },
+  dotActive: {
+    backgroundColor: '#70B9BE',
+    width: 20,
   },
   ingredientCardSlider: {
-    width: 280,
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 8,

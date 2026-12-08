@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/base64"
 	"foodapp/database"
 	"foodapp/models"
 	"strconv"
@@ -50,7 +49,7 @@ func GetDishIngredients(c *fiber.Ctx) error {
 
 		var imageBase64 string
 		if len(ingredient.Image) > 0 {
-			imageBase64 = base64.StdEncoding.EncodeToString(ingredient.Image)
+			imageBase64 = models.IngredientImagePath(ingredient.ID)
 		}
 
 		response = append(response, models.DishIngredientResponse{
@@ -69,37 +68,37 @@ func GetDishIngredients(c *fiber.Ctx) error {
 func AddIngredientToDishes(c *fiber.Ctx) error {
 	var req models.DishIngredientsRequest
 	if err := c.BodyParser(&req); err != nil {
-	  return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-		"error": "Invalid request body",
-	  })
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "Invalid request body",
+		})
 	}
-  
+
 	var dish models.Dish
 	if result := database.DB.First(&dish, req.DishID); result.Error != nil {
-	  return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-		"error": "Dish not found",
-	  })
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error": "Dish not found",
+		})
 	}
 	var ingredient models.Ingredient
 	if result := database.DB.First(&ingredient, req.IngredientID); result.Error != nil {
-	  return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-		"error": "Ingredient not found",
-	  })
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error": "Ingredient not found",
+		})
 	}
 	dishIngredient := models.DishIngredient{
-	  DishID:       req.DishID,
-	  IngredientID: req.IngredientID,
-	  Quantity:     req.Quantity,
+		DishID:       req.DishID,
+		IngredientID: req.IngredientID,
+		Quantity:     req.Quantity,
 	}
-  
+
 	if result := database.DB.Create(&dishIngredient); result.Error != nil {
-	  return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-		"error": "Failed to add shoto tam",
-	  })
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": "Failed to add shoto tam",
+		})
 	}
-  
+
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-	  "message": "Ingredient added to dishes successfully",
-	  "id":      dishIngredient.ID,
+		"message": "Ingredient added to dishes successfully",
+		"id":      dishIngredient.ID,
 	})
-  }
+}

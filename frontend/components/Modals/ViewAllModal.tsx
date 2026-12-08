@@ -69,7 +69,7 @@ const ViewAllModal: React.FC<ModalProps> = ({
             sortOption={sortOption}
             onChange={(option: SortOption) => setSortOption(option)}
             onToggle={() => setFiltersVisible(prev => !prev)}
-            style={{ top: 68, left: 20 }}
+            style={{ top: 94, left: 20 }}
           />
 
           <View style={styles.categoryContainer}>
@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   modalContent: {
     flex: 1,
     backgroundColor: '#f0f8ff',
-    paddingTop: 24,
+    paddingTop: 50,
   },
   modalHeader: {
     flexDirection: 'row',

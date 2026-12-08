@@ -5,6 +5,9 @@ import {
   TouchableOpacity,
   Modal,
   ScrollView,
+  Text,
+  ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ThemedText } from '@/components/ThemedText';
@@ -20,13 +23,15 @@ import { ModalProps } from '@/interfaces/allInterfaces';
 import NutrientItem from '../NutrientItem';
 import DateRangeCalendar from '../DateRangeCalendar';
 import { BarChart, PieChart } from 'react-native-chart-kit';
-import { Dimensions } from 'react-native';
-
-const screenWidth = Dimensions.get('window').width;
 
 const StatisticsModal: React.FC<ModalProps> = ({ visible, onClose }) => {
   const { isLoggedIn, email, userId } = useAuth();
-  const { statisticsDishes } = useStatisticsDishes(userId!, visible);
+  const { width: windowWidth } = useWindowDimensions();
+  const chartWidth = Math.min(windowWidth, 520) - 48;
+  const { statisticsDishes, loading, reload } = useStatisticsDishes(
+    userId,
+    visible,
+  );
   const { modalVisible, selected, openModal, closeModal } = useDishModal();
   const { favoriteDishes } = useFavoriteDishes(email, isLoggedIn);
 
@@ -47,6 +52,24 @@ const StatisticsModal: React.FC<ModalProps> = ({ visible, onClose }) => {
   useEffect(() => {
     setLocalDishes(statisticsDishes);
   }, [statisticsDishes]);
+
+  useEffect(() => {
+    if (selectedCategory !== 'All' && !categories.includes(selectedCategory)) {
+      setSelectedCategory('All');
+    }
+  }, [categories.join('|')]);
+
+  const dateFilterActive = !!(dateRange.startDate && dateRange.endDate);
+  const clearDateFilter = () => {
+    setDateRange({ startDate: null, endDate: null });
+    setMarkedDates({});
+    setShowCalendar(false);
+  };
+
+  const closeDishModal = () => {
+    closeModal();
+    reload();
+  };
 
   const filteredDishes = useMemo(() => {
     return localDishes.filter(dish => {
@@ -119,7 +142,29 @@ const StatisticsModal: React.FC<ModalProps> = ({ visible, onClose }) => {
             />
           </View>
 
+          {dateFilterActive && (
+            <TouchableOpacity style={styles.dateChip} onPress={clearDateFilter}>
+              <Ionicons name="calendar-outline" size={14} color="#fff" />
+              <Text style={styles.dateChipText}>
+                {dateRange.startDate} – {dateRange.endDate}
+              </Text>
+              <Ionicons name="close" size={14} color="#fff" />
+            </TouchableOpacity>
+          )}
+
           <View style={styles.nutrientContainer}>
+            {loading && localDishes.length === 0 ? (
+              <ActivityIndicator
+                style={{ paddingVertical: 40 }}
+                color="#70B9BE"
+              />
+            ) : filteredDishes.length === 0 ? (
+              <Text style={styles.emptyText}>
+                {localDishes.length > 0
+                  ? 'No dishes match the selected filters.'
+                  : 'No dishes yet. Open a dish and tap "Add to Statistics" to add it to your statistics.'}
+              </Text>
+            ) : (
             <PieChart
               data={[
                 {
@@ -158,8 +203,8 @@ const StatisticsModal: React.FC<ModalProps> = ({ visible, onClose }) => {
                   legendFontSize: 14,
                 },
               ]}
-              width={screenWidth - 40}
-              height={220}
+              width={chartWidth}
+              height={200}
               chartConfig={{
                 backgroundColor: 'transparent',
                 backgroundGradientFrom: '#fff',
@@ -173,45 +218,7 @@ const StatisticsModal: React.FC<ModalProps> = ({ visible, onClose }) => {
               paddingLeft="0"
               absolute
             />
-            {/* <BarChart
-              data={{
-                labels: ['Calories', 'Fats', 'Carbs', 'Proteins'],
-                datasets: [
-                  {
-                    data: [
-                      totalStats.calories || 0,
-                      totalStats.fats || 0,
-                      totalStats.carbs || 0,
-                      totalStats.proteins || 0,
-                    ],
-                  },
-                ],
-              }}
-              width={screenWidth - 40}
-              height={260}
-              yAxisLabel=""
-              yAxisSuffix="g"
-              chartConfig={{
-                backgroundColor: '#fff',
-                backgroundGradientFrom: '#f0f8ff',
-                backgroundGradientTo: '#f0f8ff',
-                decimalPlaces: 0,
-                color: (opacity = 1) => `rgba(10, 37, 51, ${opacity})`,
-                labelColor: (opacity = 1) => `rgba(10, 37, 51, ${opacity})`,
-                style: {
-                  borderRadius: 16,
-                },
-                propsForBackgroundLines: {
-                  strokeWidth: 1,
-                  stroke: '#e3e3e3',
-                  strokeDasharray: '0',
-                },
-              }}
-              verticalLabelRotation={24}
-              fromZero
-              showBarTops
-              withInnerLines={false}
-            /> */}
+            )}
           </View>
 
           <ScrollView>
@@ -241,7 +248,7 @@ const StatisticsModal: React.FC<ModalProps> = ({ visible, onClose }) => {
       {selected && (
         <DishModal
           visible={modalVisible}
-          onClose={closeModal}
+          onClose={closeDishModal}
           dish={selected.dish}
           ingredients={selected.ingredients}
           userId={userId!}
@@ -256,6 +263,7 @@ const StatisticsModal: React.FC<ModalProps> = ({ visible, onClose }) => {
             onChange={(range, marked) => {
               setDateRange(range);
               setMarkedDates(marked);
+              if (range.startDate && range.endDate) setShowCalendar(false);
             }}
           />
         </View>
@@ -271,7 +279,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#f0f8ff',
     justifyContent: 'flex-end',
-    paddingTop: 16,
+    paddingTop: 50,
   },
   modalContainer: {
     flex: 1,
@@ -281,12 +289,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 12,
-    paddingHorizontal: 28,
+    paddingVertical: 8,
+    paddingHorizontal: 24,
   },
   calendarDropdown: {
     position: 'absolute',
-    top: 72,
+    top: 100,
     left: 20,
     right: 20,
     zIndex: 1000,
@@ -303,8 +311,32 @@ const styles = StyleSheet.create({
     marginVertical: 12,
     paddingLeft: 28,
   },
+  dateChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    backgroundColor: '#70B9BE',
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginLeft: 24,
+    marginBottom: 8,
+  },
+  dateChipText: {
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  emptyText: {
+    color: '#748189',
+    fontSize: 15,
+    lineHeight: 22,
+    paddingVertical: 24,
+    paddingRight: 28,
+  },
   nutrientContainer: {
-    paddingLeft: 28,
+    paddingLeft: 24,
     borderBottomWidth: 1,
     borderBottomColor: '#ccc',
   },

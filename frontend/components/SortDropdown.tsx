@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
   dropdownOverlay: {
     position: 'absolute',
     zIndex: 100,
-    width: 140,
+    width: 170,
     backgroundColor: 'transparent',
   },
   dropdownMenu: {

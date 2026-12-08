@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/base64"
 	"foodapp/database"
 	"foodapp/models"
 	"gorm.io/gorm"
@@ -95,7 +94,6 @@ func GetUserCart(c *fiber.Ctx) error {
 	var userID uint
 
 	if email != "" {
-		// Find user by email
 		var user models.User
 		if result := database.DB.Where("email = ?", email).First(&user); result.Error != nil {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
@@ -104,11 +102,9 @@ func GetUserCart(c *fiber.Ctx) error {
 		}
 		userID = user.ID
 	} else {
-		// Get user ID from context (set by auth middleware)
 		userID = c.Locals("userID").(uint)
 	}
 
-	// Get user's cart items
 	var cartItems []models.Cart
 	if result := database.DB.Where("user_id = ?", userID).Find(&cartItems); result.Error != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
@@ -127,13 +123,11 @@ func GetUserCart(c *fiber.Ctx) error {
 			Quantity: item.Quantity,
 		}
 
-		// Set ingredient details
 		cartResponse.Ingredient.ID = ingredient.ID
 		cartResponse.Ingredient.Name = ingredient.Name
 
-		// Convert image to base64 if exists
 		if len(ingredient.Image) > 0 {
-			cartResponse.Ingredient.Image = base64.StdEncoding.EncodeToString(ingredient.Image)
+			cartResponse.Ingredient.Image = models.IngredientImagePath(ingredient.ID)
 		}
 
 		response = append(response, cartResponse)
@@ -143,26 +137,26 @@ func GetUserCart(c *fiber.Ctx) error {
 }
 
 func RemoveAllIngredientsCart(c *fiber.Ctx) error {
- 	userID := c.Locals("userID").(uint)
- 
- 	var result *gorm.DB
- 	if result = database.DB.Where("user_id = ?", userID).Delete(&models.Cart{}); result.Error != nil {
- 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
- 			"error": "Failed to delete ingredients from cart",
- 		})
- 	}
- 
- 	if result.RowsAffected == 0 {
- 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
- 			"error": "Not found",
- 		})
- 	}
- 
- 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
- 		"message": "Deleted successfully",
- 	})
- }
- 
+	userID := c.Locals("userID").(uint)
+
+	var result *gorm.DB
+	if result = database.DB.Where("user_id = ?", userID).Delete(&models.Cart{}); result.Error != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": "Failed to delete ingredients from cart",
+		})
+	}
+
+	if result.RowsAffected == 0 {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error": "Not found",
+		})
+	}
+
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"message": "Deleted successfully",
+	})
+}
+
 func UpdateQuantityCart(c *fiber.Ctx) error {
 	var req models.CartUpdateQuantityRequest
 	if err := c.BodyParser(&req); err != nil {

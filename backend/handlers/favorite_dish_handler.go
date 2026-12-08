@@ -4,8 +4,6 @@ import (
 	"foodapp/database"
 	"foodapp/models"
 
-	"encoding/base64"
-
 	"github.com/gofiber/fiber/v2"
 )
 
@@ -132,7 +130,7 @@ func GetUserFavoriteDishes(c *fiber.Ctx) error {
 
 			var imageBase64 string
 			if len(ingredient.Image) > 0 {
-				imageBase64 = base64.StdEncoding.EncodeToString(ingredient.Image)
+				imageBase64 = models.IngredientImagePath(ingredient.ID)
 			}
 
 			dishWithIngredients.Ingredients = append(dishWithIngredients.Ingredients, models.IngredientDetails{

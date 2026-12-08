@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { TouchableOpacity } from 'react-native';
 import { fetchData } from '@/constants/fetchData';
 import { ThemedText } from '@/components/ThemedText';
@@ -8,6 +8,8 @@ const AddToStatisticsButton: React.FC<AddToStatisticsButtonProps> = ({
   userId,
   dishId,
 }) => {
+  const [added, setAdded] = useState(false);
+
   const handleAddToStatistics = async () => {
     try {
       const body = {
@@ -15,14 +17,20 @@ const AddToStatisticsButton: React.FC<AddToStatisticsButtonProps> = ({
         dish_id: dishId,
       };
       const response = await fetchData('statistics/add', 'POST', body);
+      if (response) {
+        setAdded(true);
+        setTimeout(() => setAdded(false), 2000);
+      }
     } catch (error) {
-      console.error('Error adding ingredients to cart:', error);
+      console.error('Error adding dish to statistics:', error);
     }
   };
 
   return (
-    <TouchableOpacity onPress={handleAddToStatistics}>
-      <ThemedText type="viewAll">Add to Statistics</ThemedText>
+    <TouchableOpacity onPress={handleAddToStatistics} disabled={added}>
+      <ThemedText type="viewAll">
+        {added ? 'Added ✓' : 'Add to Statistics'}
+      </ThemedText>
     </TouchableOpacity>
   );
 };

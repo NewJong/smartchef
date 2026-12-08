@@ -49,12 +49,10 @@ describe('DishCard1 component', () => {
       />
     );
 
-    // Image source URI
     expect(convertBase64ToImage).toHaveBeenCalledWith(dish.image);
     const image = getByTestId('DishCardImage');
     expect(image.props.source.uri).toBe(`data:image/png;base64,${dish.image}`);
 
-    // Title and info texts
     expect(getByText(dish.name)).toBeTruthy();
     expect(getByText(`${dish.calories} Kcal`)).toBeTruthy();
     expect(getByText(`${dish.preparation_time} Min`)).toBeTruthy();

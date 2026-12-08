@@ -14,11 +14,10 @@ type JWTClaims struct {
 	jwt.RegisteredClaims
 }
 
-var jwtSecret = cf.GetJwtSecret() // უმჯობესია შეინახოთ ENV-ში
+var jwtSecret = cf.GetJwtSecret()
 
 func GenerateJWT(id uint, email string) (string, error) {
 
-	// პრეტენზიების შექმნა (მონაცემები, რომლებიც იქნება ჟეტონში)
 	claims := &JWTClaims{
 		UserID: id,
 		Email:  email,
@@ -31,10 +30,8 @@ func GenerateJWT(id uint, email string) (string, error) {
 		},
 	}
 
-	// ჟეტონის გენერირება
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 
-	// ვაწერთ ხელს ჟეტონს
 	signedToken, err := token.SignedString([]byte(jwtSecret))
 	if err != nil {
 		return "ეს სისულელეა, გადააკეთე", err
@@ -44,15 +41,12 @@ func GenerateJWT(id uint, email string) (string, error) {
 }
 
 func ValidateJWT(tokenString string) (*JWTClaims, error) {
-	// ჩატვირთვა კონფიგურაცია
 	config, err := cf.LoadConfig()
 	if err != nil {
 		return nil, err
 	}
 
-	// გაანალიზება ნიშანი
 	token, err := jwt.ParseWithClaims(tokenString, &JWTClaims{}, func(token *jwt.Token) (interface{}, error) {
-		// ხელმოწერის მეთოდის დადასტურება
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, errors.New("unexpected signing method")
 		}
@@ -63,7 +57,6 @@ func ValidateJWT(tokenString string) (*JWTClaims, error) {
 		return nil, err
 	}
 
-	// პრეტენზიების დადასტურება და ამოღება
 	if claims, ok := token.Claims.(*JWTClaims); ok && token.Valid {
 		return claims, nil
 	}

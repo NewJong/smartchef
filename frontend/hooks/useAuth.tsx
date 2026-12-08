@@ -108,6 +108,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     if (response && response.token) {
       await AsyncStorage.setItem('token', response.token);
       await AsyncStorage.setItem('user', JSON.stringify(response.user));
+      setToken(response.token);
+      setUserId(response.user.id);
       setUsername(response.user.user_name);
       setEmail(response.user.email);
       if (response.user.profile_image) {
@@ -125,7 +127,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     await AsyncStorage.removeItem('user');
     setIsLoggedIn(false);
     setEmail('');
+    setUsername('');
     setProfileImage(null);
+    setUserId(null);
+    setToken(null);
   };
 
   const deleteUser = async () => {
