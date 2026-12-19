@@ -19,22 +19,14 @@ import (
 // @Failure 500 {object} map[string]string
 // @Router /ingredients/add [post]
 func AddIngredient(c *fiber.Ctx) error {
-	var req models.IngredientRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid request body",
-		})
+	req, err := parseBody[models.IngredientRequest](c)
+	if err != nil {
+		return err
 	}
 
-	ingredient := models.Ingredient{
-		Name:  req.Name,
-		Image: req.Image,
-	}
-
-	if result := database.DB.Create(&ingredient); result.Error != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to add ingredient",
-		})
+	ingredient := models.Ingredient{Name: req.Name, Image: req.Image}
+	if err := database.DB.Create(&ingredient).Error; err != nil {
+		return serverError("Failed to add ingredient")
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{

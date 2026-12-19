@@ -6,6 +6,7 @@ import (
 	"foodapp/handlers"
 	"foodapp/routes"
 	"log"
+	"strings"
 
 	_ "foodapp/docs"
 
@@ -16,33 +17,38 @@ import (
 	fiberSwagger "github.com/swaggo/fiber-swagger"
 )
 
+const maxBodySize = 40 * 1024 * 1024
+
 // @title Food App API
 // @version 1.0
 // @description This is the API documentation for the Food App
 // @host localhost:8888
 // @BasePath /
 // @schemes http https
+// @securityDefinitions.apikey ApiKeyAuth
+// @in header
+// @name Authorization
 func main() {
-	cf, err := config.LoadConfig()
-	if err != nil {
-		log.Fatalf("Failed to load config: %v", err)
-	}
+	cfg := config.Load()
 
-	if err := database.Connect(cf.DBConfig); err != nil {
+	if err := database.Connect(cfg.DBPath); err != nil {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
 	defer database.Close()
 
-	database.MigrateDB()
+	if err := database.Migrate(); err != nil {
+		log.Fatalf("Failed to migrate database: %v", err)
+	}
 
 	app := fiber.New(fiber.Config{
-		BodyLimit: 10 * 2048 * 2048,
+		BodyLimit:    maxBodySize,
+		ErrorHandler: handlers.ErrorHandler,
 	})
 
 	app.Use(logger.New())
 	app.Use(compress.New(compress.Config{
 		Level: compress.LevelBestSpeed,
-		Next:  func(c *fiber.Ctx) bool { return len(c.Path()) >= 8 && c.Path()[:8] == "/images/" },
+		Next:  func(c *fiber.Ctx) bool { return strings.HasPrefix(c.Path(), "/images/") },
 	}))
 	app.Use(cors.New(cors.Config{
 		AllowOrigins: "*",
@@ -51,12 +57,10 @@ func main() {
 	}))
 
 	app.Get("/swagger/*", fiberSwagger.WrapHandler)
-
 	routes.SetupRoutes(app)
 
-	app.Get("/images/dish/:id", handlers.GetDishImage)
-	app.Get("/images/ingredient/:id", handlers.GetIngredientImage)
-
-	log.Printf("Server starting on port %s", cf.ServerPort)
-	log.Fatal(app.Listen("0.0.0.0:" + cf.ServerPort))
+	log.Printf("Server starting on port %s", cfg.ServerPort)
+	if err := app.Listen(":" + cfg.ServerPort); err != nil {
+		log.Printf("Server stopped: %v", err)
+	}
 }

@@ -3,7 +3,7 @@ package handlers
 import (
 	"foodapp/database"
 	"foodapp/models"
-	"strconv"
+	"foodapp/service"
 
 	"github.com/gofiber/fiber/v2"
 )
@@ -11,7 +11,6 @@ import (
 // @Summary Get dish ingredients
 // @Description Get all ingredients for a specific dish
 // @Tags dishes-ingredients
-// @Accept json
 // @Produce json
 // @Param dish_id path int true "Dish ID"
 // @Success 200 {array} models.DishIngredientResponse
@@ -20,85 +19,64 @@ import (
 // @Failure 500 {object} map[string]string
 // @Router /dishes-ingredients/{dish_id} [get]
 func GetDishIngredients(c *fiber.Ctx) error {
-	dishIDStr := c.Params("dish_id")
-	dishID, err := strconv.Atoi(dishIDStr)
+	dishID, err := c.ParamsInt("dish_id")
 	if err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid dish ID",
-		})
+		return badRequest("Invalid dish ID")
 	}
 
-	var dish models.Dish
-	if result := database.DB.First(&dish, dishID); result.Error != nil {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-			"error": "Dish not found",
-		})
+	dishes, err := service.FindDishes("id = ?", dishID)
+	if err != nil {
+		return serverError("Failed to fetch dish ingredients")
+	}
+	if len(dishes) == 0 {
+		return notFound("Dish not found")
 	}
 
-	var dishIngredients []models.DishIngredient
-	if result := database.DB.Where("dish_id = ?", dishID).Find(&dishIngredients); result.Error != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to fetch dish ingredients",
-		})
-	}
-
-	var response []models.DishIngredientResponse
-	for _, di := range dishIngredients {
-		var ingredient models.Ingredient
-		database.DB.First(&ingredient, di.IngredientID)
-
-		var imageBase64 string
-		if len(ingredient.Image) > 0 {
-			imageBase64 = models.IngredientImagePath(ingredient.ID)
+	response := make([]models.DishIngredientResponse, len(dishes[0].Ingredients))
+	for i, item := range dishes[0].Ingredients {
+		response[i] = models.DishIngredientResponse{
+			DishID:     dishes[0].Dish.ID,
+			Ingredient: item.IngredientResponse,
+			Quantity:   item.Quantity,
 		}
-
-		response = append(response, models.DishIngredientResponse{
-			DishID: di.DishID,
-			Ingredient: models.IngredientResponse{
-				ID:    ingredient.ID,
-				Name:  ingredient.Name,
-				Image: imageBase64,
-			},
-			Quantity: di.Quantity,
-		})
 	}
-
-	return c.Status(fiber.StatusOK).JSON(response)
+	return c.JSON(response)
 }
-func AddIngredientToDishes(c *fiber.Ctx) error {
-	var req models.DishIngredientsRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid request body",
-		})
+
+// @Summary Add ingredient to dish
+// @Description Attach an existing ingredient to an existing dish
+// @Tags dishes-ingredients
+// @Accept json
+// @Produce json
+// @Param request body models.AddDishIngredientRequest true "Dish, ingredient and quantity"
+// @Success 201 {object} map[string]interface{}
+// @Failure 400 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /dishes-ingredients/add [post]
+func AddIngredientToDish(c *fiber.Ctx) error {
+	req, err := parseBody[models.AddDishIngredientRequest](c)
+	if err != nil {
+		return err
+	}
+	if !exists[models.Dish](req.DishID) {
+		return notFound("Dish not found")
+	}
+	if !exists[models.Ingredient](req.IngredientID) {
+		return notFound("Ingredient not found")
 	}
 
-	var dish models.Dish
-	if result := database.DB.First(&dish, req.DishID); result.Error != nil {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-			"error": "Dish not found",
-		})
-	}
-	var ingredient models.Ingredient
-	if result := database.DB.First(&ingredient, req.IngredientID); result.Error != nil {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-			"error": "Ingredient not found",
-		})
-	}
-	dishIngredient := models.DishIngredient{
+	link := models.DishIngredient{
 		DishID:       req.DishID,
 		IngredientID: req.IngredientID,
 		Quantity:     req.Quantity,
 	}
-
-	if result := database.DB.Create(&dishIngredient); result.Error != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to add shoto tam",
-		})
+	if err := database.DB.Create(&link).Error; err != nil {
+		return serverError("Failed to add ingredient to dish")
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-		"message": "Ingredient added to dishes successfully",
-		"id":      dishIngredient.ID,
+		"message": "Ingredient added to dish successfully",
+		"id":      link.ID,
 	})
 }

@@ -1,30 +1,27 @@
 basePath: /
 definitions:
+  models.AddDishIngredientRequest:
+    properties:
+      dish_id:
+        type: integer
+      ingredient_id:
+        type: integer
+      quantity:
+        type: number
+    type: object
   models.CartRequest:
     properties:
       ingredient_id:
         type: integer
       quantity:
         type: integer
-      user_id:
-        type: integer
-    required:
-    - ingredient_id
-    - quantity
     type: object
   models.CartResponse:
     properties:
       id:
         type: integer
       ingredient:
-        properties:
-          id:
-            type: integer
-          image:
-            type: string
-          name:
-            type: string
-        type: object
+        $ref: '#/definitions/models.IngredientResponse'
       quantity:
         type: integer
       user_id:
@@ -41,9 +38,8 @@ definitions:
       fats:
         type: integer
       image:
-        items:
-          type: integer
-        type: array
+        format: base64
+        type: string
       ingredients:
         items:
           $ref: '#/definitions/models.DishIngredientRequest'
@@ -57,18 +53,8 @@ definitions:
       proteins:
         type: integer
       video_instructions:
-        items:
-          type: integer
-        type: array
-    required:
-    - calories
-    - carbs
-    - category
-    - fats
-    - instruction
-    - name
-    - preparation_time
-    - proteins
+        format: base64
+        type: string
     type: object
   models.Dish:
     properties:
@@ -85,9 +71,7 @@ definitions:
       id:
         type: integer
       image:
-        items:
-          type: integer
-        type: array
+        type: string
       instruction:
         type: string
       name:
@@ -96,12 +80,9 @@ definitions:
         type: integer
       proteins:
         type: integer
-      user_id:
-        type: integer
       video_instructions:
-        items:
-          type: integer
-        type: array
+        format: base64
+        type: string
     type: object
   models.DishIngredientRequest:
     properties:
@@ -109,9 +90,6 @@ definitions:
         type: integer
       quantity:
         type: number
-    required:
-    - ingredient_id
-    - quantity
     type: object
   models.DishIngredientResponse:
     properties:
@@ -121,35 +99,6 @@ definitions:
         $ref: '#/definitions/models.IngredientResponse'
       quantity:
         type: number
-    type: object
-  models.DishResponse:
-    properties:
-      calories:
-        type: integer
-      carbs:
-        type: integer
-      category:
-        type: string
-      created_at:
-        type: string
-      fats:
-        type: integer
-      id:
-        type: integer
-      image:
-        type: string
-      instruction:
-        type: string
-      name:
-        type: string
-      preparation_time:
-        type: integer
-      proteins:
-        type: integer
-      user_id:
-        type: integer
-      video_instructions:
-        type: string
     type: object
   models.DishWithIngredients:
     properties:
@@ -164,17 +113,12 @@ definitions:
     properties:
       dish_id:
         type: integer
-      user_id:
-        type: integer
-    required:
-    - dish_id
     type: object
   models.ImageUpdateRequest:
     properties:
       image:
-        items:
-          type: integer
-        type: array
+        format: base64
+        type: string
     type: object
   models.IngredientDetails:
     properties:
@@ -190,13 +134,10 @@ definitions:
   models.IngredientRequest:
     properties:
       image:
-        items:
-          type: integer
-        type: array
+        format: base64
+        type: string
       name:
         type: string
-    required:
-    - name
     type: object
   models.IngredientResponse:
     properties:
@@ -213,43 +154,55 @@ definitions:
         type: string
       password:
         type: string
-    required:
-    - email
-    - password
     type: object
   models.LoginResponse:
     properties:
       token:
         type: string
       user:
-        $ref: '#/definitions/models.UserResponse'
+        $ref: '#/definitions/models.User'
     type: object
   models.RegisterRequest:
     properties:
       email:
         type: string
       image:
-        items:
-          type: integer
-        type: array
+        format: base64
+        type: string
       password:
-        minLength: 6
         type: string
       user_name:
         type: string
-    required:
-    - email
-    - password
-    - user_name
     type: object
-  models.UserResponse:
+  models.StatisticsRequest:
+    properties:
+      dish_id:
+        type: integer
+    type: object
+  models.StatisticsRequestDelete:
+    properties:
+      id:
+        type: integer
+    type: object
+  models.StatisticsResponse:
+    properties:
+      created_at:
+        type: string
+      dish_ingredient:
+        $ref: '#/definitions/models.DishWithIngredients'
+      id:
+        type: integer
+      user_id:
+        type: integer
+    type: object
+  models.User:
     properties:
       email:
         type: string
       id:
         type: integer
       profile_image:
-        description: Base64 დაშიფრულია
+        format: base64
         type: string
       user_name:
         type: string
@@ -261,26 +214,15 @@ info:
   title: Food App API
   version: "1.0"
 paths:
-  /:
-    get:
-      consumes:
-      - application/json
-      description: Configures all API endpoints for the application
-      produces:
-      - application/json
-      responses: {}
-      summary: Setup all routes for the application
-      tags:
-      - routes
   /cart/add-ingredients:
     post:
       consumes:
       - application/json
-      description: Add ingredients to user's shopping cart
+      description: Add an ingredient to the current user's cart or increase its quantity
       parameters:
-      - description: Cart request details
+      - description: Ingredient and quantity
         in: body
-        name: ingredients
+        name: request
         required: true
         schema:
           $ref: '#/definitions/models.CartRequest'
@@ -316,14 +258,7 @@ paths:
       - cart
   /cart/get:
     get:
-      consumes:
-      - application/json
-      description: Get all ingredients in user's shopping cart
-      parameters:
-      - description: User email
-        in: query
-        name: email
-        type: string
+      description: Get all ingredients in the current user's cart
       produces:
       - application/json
       responses:
@@ -333,6 +268,29 @@ paths:
             items:
               $ref: '#/definitions/models.CartResponse'
             type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Get user's cart
+      tags:
+      - cart
+  /cart/remove-all-ingredients:
+    delete:
+      description: Remove all ingredients from the current user's cart
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "404":
           description: Not Found
           schema:
@@ -347,13 +305,54 @@ paths:
             type: object
       security:
       - ApiKeyAuth: []
-      summary: Get user's cart
+      summary: Clear cart
+      tags:
+      - cart
+  /cart/update-quantity:
+    put:
+      consumes:
+      - application/json
+      description: Change the quantity by the given delta; the item is removed when
+        it reaches zero
+      parameters:
+      - description: Ingredient and quantity delta
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.CartRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Update ingredient quantity
       tags:
       - cart
   /dishes:
     get:
-      consumes:
-      - application/json
       description: Get a list of all available dishes with their ingredients
       produces:
       - application/json
@@ -375,8 +374,6 @@ paths:
       - dishes
   /dishes-ingredients/{dish_id}:
     get:
-      consumes:
-      - application/json
       description: Get all ingredients for a specific dish
       parameters:
       - description: Dish ID
@@ -414,10 +411,49 @@ paths:
       summary: Get dish ingredients
       tags:
       - dishes-ingredients
-  /dishes/category:
-    get:
+  /dishes-ingredients/add:
+    post:
       consumes:
       - application/json
+      description: Attach an existing ingredient to an existing dish
+      parameters:
+      - description: Dish, ingredient and quantity
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.AddDishIngredientRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Add ingredient to dish
+      tags:
+      - dishes-ingredients
+  /dishes/category:
+    get:
       description: Get dishes filtered by category
       parameters:
       - description: Category name
@@ -467,7 +503,7 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/models.DishResponse'
+            $ref: '#/definitions/models.Dish'
         "400":
           description: Bad Request
           schema:
@@ -480,15 +516,11 @@ paths:
             additionalProperties:
               type: string
             type: object
-      security:
-      - ApiKeyAuth: []
       summary: Create new dish
       tags:
       - dishes
   /dishes/search:
     get:
-      consumes:
-      - application/json
       description: Search for dishes by name
       parameters:
       - description: Search query
@@ -524,7 +556,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: Add a dish to user's favorites
+      description: Add a dish to the current user's favorites
       parameters:
       - description: Favorite dish request
         in: body
@@ -567,7 +599,7 @@ paths:
     delete:
       consumes:
       - application/json
-      description: Remove a dish from user's favorites
+      description: Remove a dish from the current user's favorites
       parameters:
       - description: Favorite dish request
         in: body
@@ -596,6 +628,12 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
       security:
       - ApiKeyAuth: []
       summary: Delete favorite dish
@@ -603,15 +641,7 @@ paths:
       - favorites
   /favorites-dishes/get:
     get:
-      consumes:
-      - application/json
-      description: Get all favorite dishes for the current user
-      parameters:
-      - description: User email
-        in: query
-        name: email
-        required: true
-        type: string
+      description: Get all favorite dishes of the current user
       produces:
       - application/json
       responses:
@@ -623,14 +653,8 @@ paths:
                 $ref: '#/definitions/models.DishWithIngredients'
               type: array
             type: object
-        "400":
-          description: Bad Request
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "404":
-          description: Not Found
+        "500":
+          description: Internal Server Error
           schema:
             additionalProperties:
               type: string
@@ -677,6 +701,169 @@ paths:
       summary: Add new ingredient
       tags:
       - ingredients
+  /statistics/add:
+    post:
+      consumes:
+      - application/json
+      description: Record that the current user has eaten a dish
+      parameters:
+      - description: Dish
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.StatisticsRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Add dish to statistics
+      tags:
+      - statistics
+  /statistics/get/{user_id}:
+    get:
+      description: Get dishes eaten by the current user, newest first
+      parameters:
+      - description: User ID
+        in: path
+        name: user_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.StatisticsResponse'
+            type: array
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Get statistics
+      tags:
+      - statistics
+  /statistics/remove:
+    delete:
+      consumes:
+      - application/json
+      description: Remove a record from the current user's statistics
+      parameters:
+      - description: Record
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.StatisticsRequestDelete'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Remove statistics record
+      tags:
+      - statistics
+  /users/delete/{user_id}:
+    delete:
+      description: Delete the current user's account
+      parameters:
+      - description: User ID
+        in: path
+        name: user_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Delete user
+      tags:
+      - users
   /users/login:
     post:
       consumes:
@@ -719,8 +906,6 @@ paths:
       - users
   /users/profile:
     get:
-      consumes:
-      - application/json
       description: Get the current user's profile information
       produces:
       - application/json
@@ -728,7 +913,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/models.UserResponse'
+            $ref: '#/definitions/models.User'
         "404":
           description: Not Found
           schema:
@@ -822,4 +1007,9 @@ paths:
 schemes:
 - http
 - https
+securityDefinitions:
+  ApiKeyAuth:
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"

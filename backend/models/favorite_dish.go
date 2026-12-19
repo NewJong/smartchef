@@ -7,6 +7,5 @@ type FavoriteDish struct {
 }
 
 type FavoriteDishRequest struct {
-	UserID uint `json:"user_id"`
-	DishID uint `json:"dish_id" validate:"required"`
+	DishID uint `json:"dish_id"`
 }

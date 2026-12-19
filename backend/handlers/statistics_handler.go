@@ -2,144 +2,126 @@ package handlers
 
 import (
 	"foodapp/database"
+	"foodapp/middleware"
 	"foodapp/models"
-	"github.com/gofiber/fiber/v2"
-	"strconv"
+	"foodapp/service"
 	"time"
+
+	"github.com/gofiber/fiber/v2"
 )
 
+// @Summary Get statistics
+// @Description Get dishes eaten by the current user, newest first
+// @Tags statistics
+// @Produce json
+// @Security ApiKeyAuth
+// @Param user_id path int true "User ID"
+// @Success 200 {array} models.StatisticsResponse
+// @Failure 403 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /statistics/get/{user_id} [get]
 func GetStatistics(c *fiber.Ctx) error {
-	userIDStr := c.Params("user_id")
-	userID, err := strconv.Atoi(userIDStr)
-	if err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid user ID",
-		})
-	}
-
-	if tokenUserID, ok := c.Locals("userID").(uint); ok && uint(userID) != tokenUserID {
-		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
-			"error": "Forbidden",
-		})
+	if err := requireOwnID(c); err != nil {
+		return err
 	}
 
 	var stats []models.Statistics
-	if result := database.DB.Where("user_id = ?", userID).Order("created_at DESC, id DESC").Find(&stats); result.Error != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to fetch statistics",
-		})
+	err := database.DB.
+		Where("user_id = ?", middleware.UserID(c)).
+		Order("created_at DESC, id DESC").
+		Find(&stats).Error
+	if err != nil {
+		return serverError("Failed to fetch statistics")
 	}
 
-	responses := []models.StatisticsResponse{}
+	dishIDs := make([]uint, len(stats))
+	for i, stat := range stats {
+		dishIDs[i] = stat.DishID
+	}
+	dishes, err := service.FindDishesByID(dishIDs)
+	if err != nil {
+		return serverError("Failed to fetch statistics")
+	}
 
+	response := []models.StatisticsResponse{}
 	for _, stat := range stats {
-		var dish models.Dish
-		if result := database.DB.First(&dish, stat.DishId); result.Error != nil {
-			continue
-		}
-
-		var dishIngredients []models.DishIngredient
-		if result := database.DB.Where("dish_id = ?", stat.DishId).Find(&dishIngredients); result.Error != nil {
-			continue
-		}
-
-		var ingredients []models.IngredientDetails
-		for _, di := range dishIngredients {
-			var ingredient models.Ingredient
-			if result := database.DB.First(&ingredient, di.IngredientID); result.Error != nil {
-				continue
-			}
-
-			var imageBase64 string
-			if len(ingredient.Image) > 0 {
-				imageBase64 = models.IngredientImagePath(ingredient.ID)
-			}
-
-			ingredients = append(ingredients, models.IngredientDetails{
-				ID:       ingredient.ID,
-				Name:     ingredient.Name,
-				Image:    imageBase64,
-				Quantity: di.Quantity,
+		if dish, ok := dishes[stat.DishID]; ok {
+			response = append(response, models.StatisticsResponse{
+				ID:                  stat.ID,
+				UserID:              stat.UserID,
+				CreatedAt:           stat.CreatedAt,
+				DishWithIngredients: dish,
 			})
 		}
-
-		responses = append(responses, models.StatisticsResponse{
-			ID:        stat.ID,
-			UserID:    stat.UserID,
-			CreatedAt: stat.CreatedAt,
-			DishWithIngredients: models.DishWithIngredients{
-				Dish:        dish,
-				Ingredients: ingredients,
-			},
-		})
 	}
-
-	return c.Status(fiber.StatusOK).JSON(responses)
+	return c.JSON(response)
 }
 
+// @Summary Add dish to statistics
+// @Description Record that the current user has eaten a dish
+// @Tags statistics
+// @Accept json
+// @Produce json
+// @Security ApiKeyAuth
+// @Param request body models.StatisticsRequest true "Dish"
+// @Success 201 {object} map[string]interface{}
+// @Failure 400 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /statistics/add [post]
 func AddStatistics(c *fiber.Ctx) error {
-	var req models.StatisticsRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid request body",
-		})
+	req, err := parseBody[models.StatisticsRequest](c)
+	if err != nil {
+		return err
+	}
+	if !exists[models.Dish](req.DishID) {
+		return notFound("Dish not found")
 	}
 
-	var dish models.Dish
-	if result := database.DB.First(&dish, req.DishID); result.Error != nil {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-			"error": "Dish not found",
-		})
-	}
-	userID := c.Locals("userID").(uint)
-	statistics := models.Statistics{
-		DishId:    req.DishID,
-		UserID:    userID,
+	record := models.Statistics{
+		DishID:    req.DishID,
+		UserID:    middleware.UserID(c),
 		CreatedAt: time.Now(),
 	}
-
-	if result := database.DB.Create(&statistics); result.Error != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to add shoto tam",
-		})
+	if err := database.DB.Create(&record).Error; err != nil {
+		return serverError("Failed to add dish to statistics")
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-		"message": "Ingredient added to dishes successfully",
-		"id":      statistics.ID,
+		"message": "Dish added to statistics successfully",
+		"id":      record.ID,
 	})
 }
 
+// @Summary Remove statistics record
+// @Description Remove a record from the current user's statistics
+// @Tags statistics
+// @Accept json
+// @Produce json
+// @Security ApiKeyAuth
+// @Param request body models.StatisticsRequestDelete true "Record"
+// @Success 200 {object} map[string]string
+// @Failure 400 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /statistics/remove [delete]
 func RemoveStatistics(c *fiber.Ctx) error {
-	var req models.StatisticsRequestDelete
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid request body",
-		})
+	req, err := parseBody[models.StatisticsRequestDelete](c)
+	if err != nil {
+		return err
+	}
+	if req.ID == 0 {
+		return badRequest("Statistics ID is required")
 	}
 
-	if req.ID == 0 || req.UserID == 0 {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Statistics ID and UserID are required",
-		})
-	}
-
-	result := database.DB.Where("id = ? AND user_id = ?", req.ID, req.UserID).
+	result := database.DB.
+		Where("id = ? AND user_id = ?", req.ID, middleware.UserID(c)).
 		Delete(&models.Statistics{})
-
 	if result.Error != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to delete statistics record",
-		})
+		return serverError("Failed to delete statistics record")
 	}
-
 	if result.RowsAffected == 0 {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-			"error": "No statistics record found for given ID and user",
-		})
+		return notFound("No statistics record found for given ID and user")
 	}
-
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"message": "Statistics record deleted successfully",
-	})
+	return c.JSON(fiber.Map{"message": "Statistics record deleted successfully"})
 }

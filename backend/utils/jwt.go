@@ -4,9 +4,12 @@ import (
 	"errors"
 	"time"
 
-	cf "foodapp/config"
+	"foodapp/config"
+
 	"github.com/golang-jwt/jwt/v5"
 )
+
+const tokenLifetime = 24 * time.Hour
 
 type JWTClaims struct {
 	UserID uint   `json:"user_id"`
@@ -14,52 +17,37 @@ type JWTClaims struct {
 	jwt.RegisteredClaims
 }
 
-var jwtSecret = cf.GetJwtSecret()
+func signingKey() []byte {
+	return []byte(config.Load().JWTSecret)
+}
 
 func GenerateJWT(id uint, email string) (string, error) {
-
+	now := time.Now()
 	claims := &JWTClaims{
 		UserID: id,
 		Email:  email,
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour * 24)),
-			IssuedAt:  jwt.NewNumericDate(time.Now()),
-			NotBefore: jwt.NewNumericDate(time.Now()),
+			ExpiresAt: jwt.NewNumericDate(now.Add(tokenLifetime)),
+			IssuedAt:  jwt.NewNumericDate(now),
+			NotBefore: jwt.NewNumericDate(now),
 			Issuer:    "foodapp",
 			Subject:   email,
 		},
 	}
 
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-
-	signedToken, err := token.SignedString([]byte(jwtSecret))
-	if err != nil {
-		return "ეს სისულელეა, გადააკეთე", err
-	}
-
-	return signedToken, nil
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(signingKey())
 }
 
 func ValidateJWT(tokenString string) (*JWTClaims, error) {
-	config, err := cf.LoadConfig()
-	if err != nil {
-		return nil, err
-	}
-
-	token, err := jwt.ParseWithClaims(tokenString, &JWTClaims{}, func(token *jwt.Token) (interface{}, error) {
+	claims := &JWTClaims{}
+	_, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (any, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, errors.New("unexpected signing method")
 		}
-		return []byte(config.JWTSecret), nil
+		return signingKey(), nil
 	})
-
 	if err != nil {
 		return nil, err
 	}
-
-	if claims, ok := token.Claims.(*JWTClaims); ok && token.Valid {
-		return claims, nil
-	}
-
-	return nil, errors.New("invalid token")
+	return claims, nil
 }

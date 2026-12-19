@@ -2,13 +2,15 @@ package handlers
 
 import (
 	"foodapp/database"
+	"foodapp/middleware"
 	"foodapp/models"
+	"foodapp/service"
 
 	"github.com/gofiber/fiber/v2"
 )
 
 // @Summary Add favorite dish
-// @Description Add a dish to user's favorites
+// @Description Add a dish to the current user's favorites
 // @Tags favorites
 // @Accept json
 // @Produce json
@@ -20,30 +22,18 @@ import (
 // @Failure 500 {object} map[string]string
 // @Router /favorites-dishes/add [post]
 func AddFavoriteDish(c *fiber.Ctx) error {
-	var req models.FavoriteDishRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid request body",
-		})
+	req, err := parseBody[models.FavoriteDishRequest](c)
+	if err != nil {
+		return err
 	}
 
-	var existingFavorite models.FavoriteDish
-	result := database.DB.Where("user_id = ? AND dish_id = ?", req.UserID, req.DishID).First(&existingFavorite)
-	if result.RowsAffected > 0 {
-		return c.Status(fiber.StatusConflict).JSON(fiber.Map{
-			"error": "Dish already in favorites",
-		})
+	favorite := models.FavoriteDish{UserID: middleware.UserID(c), DishID: req.DishID}
+	result := database.DB.Where(&favorite, "UserID", "DishID").FirstOrCreate(&favorite)
+	if result.Error != nil {
+		return serverError("Failed to add dish to favorites")
 	}
-
-	favorite := models.FavoriteDish{
-		UserID: req.UserID,
-		DishID: req.DishID,
-	}
-
-	if result := database.DB.Create(&favorite); result.Error != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to add dish to favorites",
-		})
+	if result.RowsAffected == 0 {
+		return fiber.NewError(fiber.StatusConflict, "Dish already in favorites")
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
@@ -53,7 +43,7 @@ func AddFavoriteDish(c *fiber.Ctx) error {
 }
 
 // @Summary Delete favorite dish
-// @Description Remove a dish from user's favorites
+// @Description Remove a dish from the current user's favorites
 // @Tags favorites
 // @Accept json
 // @Produce json
@@ -62,89 +52,54 @@ func AddFavoriteDish(c *fiber.Ctx) error {
 // @Success 200 {object} map[string]string
 // @Failure 400 {object} map[string]string
 // @Failure 404 {object} map[string]string
+// @Failure 500 {object} map[string]string
 // @Router /favorites-dishes/delete [delete]
 func DeleteFavoriteDish(c *fiber.Ctx) error {
-	var req models.FavoriteDishRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid request body",
-		})
+	req, err := parseBody[models.FavoriteDishRequest](c)
+	if err != nil {
+		return err
 	}
 
-	result := database.DB.Where("user_id = ? AND dish_id = ?", req.UserID, req.DishID).Delete(&models.FavoriteDish{})
+	result := database.DB.
+		Where("user_id = ? AND dish_id = ?", middleware.UserID(c), req.DishID).
+		Delete(&models.FavoriteDish{})
+	if result.Error != nil {
+		return serverError("Failed to remove dish from favorites")
+	}
 	if result.RowsAffected == 0 {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-			"error": "Favorite dish not found",
-		})
+		return notFound("Favorite dish not found")
 	}
-
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"message": "Dish removed from favorites successfully",
-	})
+	return c.JSON(fiber.Map{"message": "Dish removed from favorites successfully"})
 }
 
 // @Summary Get user's favorite dishes
-// @Description Get all favorite dishes for the current user
+// @Description Get all favorite dishes of the current user
 // @Tags favorites
-// @Accept json
 // @Produce json
 // @Security ApiKeyAuth
-// @Param email query string true "User email"
 // @Success 200 {object} map[string][]models.DishWithIngredients
-// @Failure 400 {object} map[string]string
-// @Failure 404 {object} map[string]string
+// @Failure 500 {object} map[string]string
 // @Router /favorites-dishes/get [get]
 func GetUserFavoriteDishes(c *fiber.Ctx) error {
-	email := c.Query("email")
-	if email == "" {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Email query parameter is required",
-		})
+	var dishIDs []uint
+	err := database.DB.Model(&models.FavoriteDish{}).
+		Where("user_id = ?", middleware.UserID(c)).
+		Order("id").
+		Pluck("dish_id", &dishIDs).Error
+	if err != nil {
+		return serverError("Failed to fetch favorite dishes")
 	}
 
-	var user models.User
-	if result := database.DB.Where("email = ?", email).First(&user); result.Error != nil {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-			"error": "User not found",
-		})
+	dishes, err := service.FindDishesByID(dishIDs)
+	if err != nil {
+		return serverError("Failed to fetch favorite dishes")
 	}
 
-	var favoriteDishes []models.FavoriteDish
-	database.DB.Where("user_id = ?", user.ID).Find(&favoriteDishes)
-
-	var dishesWithIngredients []models.DishWithIngredients
-	for _, favorite := range favoriteDishes {
-		var dish models.Dish
-		database.DB.First(&dish, favorite.DishID)
-
-		dishWithIngredients := models.DishWithIngredients{
-			Dish: dish,
+	favorites := []models.DishWithIngredients{}
+	for _, id := range dishIDs {
+		if dish, ok := dishes[id]; ok {
+			favorites = append(favorites, dish)
 		}
-
-		var dishIngredients []models.DishIngredient
-		database.DB.Where("dish_id = ?", dish.ID).Find(&dishIngredients)
-
-		for _, di := range dishIngredients {
-			var ingredient models.Ingredient
-			database.DB.First(&ingredient, di.IngredientID)
-
-			var imageBase64 string
-			if len(ingredient.Image) > 0 {
-				imageBase64 = models.IngredientImagePath(ingredient.ID)
-			}
-
-			dishWithIngredients.Ingredients = append(dishWithIngredients.Ingredients, models.IngredientDetails{
-				ID:       ingredient.ID,
-				Name:     ingredient.Name,
-				Image:    imageBase64,
-				Quantity: di.Quantity,
-			})
-		}
-
-		dishesWithIngredients = append(dishesWithIngredients, dishWithIngredients)
 	}
-
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"favorite_dishes": dishesWithIngredients,
-	})
+	return c.JSON(fiber.Map{"favorite_dishes": favorites})
 }

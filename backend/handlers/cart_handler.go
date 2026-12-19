@@ -2,219 +2,133 @@ package handlers
 
 import (
 	"foodapp/database"
+	"foodapp/middleware"
 	"foodapp/models"
-	"gorm.io/gorm"
+	"foodapp/service"
 
 	"github.com/gofiber/fiber/v2"
 )
 
 // @Summary Add ingredients to cart
-// @Description Add ingredients to user's shopping cart
+// @Description Add an ingredient to the current user's cart or increase its quantity
 // @Tags cart
 // @Accept json
 // @Produce json
 // @Security ApiKeyAuth
-// @Param ingredients body models.CartRequest true "Cart request details"
-// @Success 201 {object} map[string]interface{}
+// @Param request body models.CartRequest true "Ingredient and quantity"
 // @Success 200 {object} map[string]interface{}
+// @Success 201 {object} map[string]interface{}
 // @Failure 400 {object} map[string]string
 // @Failure 500 {object} map[string]string
 // @Router /cart/add-ingredients [post]
 func AddIngredientsToCart(c *fiber.Ctx) error {
-	var req models.CartRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid request body",
-		})
-	}
-
-	userIDRaw := c.Locals("userID")
-	if userIDRaw == nil {
-		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-			"error": "Unauthorized: user ID not found",
-		})
-	}
-
-	userID, ok := userIDRaw.(uint)
-	if !ok {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to cast userID",
-		})
-	}
-	req.UserID = userID
-
-	var existingCartItem models.Cart
-	result := database.DB.Where("user_id = ? AND ingredient_id = ?", userID, req.IngredientID).First(&existingCartItem)
-
-	if result.RowsAffected > 0 {
-		existingCartItem.Quantity += req.Quantity
-		if result := database.DB.Save(&existingCartItem); result.Error != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-				"error": "Failed to update cart",
-			})
-		}
-
-		return c.Status(fiber.StatusOK).JSON(fiber.Map{
-			"message": "Cart updated successfully",
-			"id":      existingCartItem.ID,
-		})
-	}
-
-	cartItem := models.Cart{
-		UserID:       userID,
-		IngredientID: req.IngredientID,
-		Quantity:     req.Quantity,
-	}
-
-	if result := database.DB.Create(&cartItem); result.Error != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to add to cart",
-		})
-	}
-
-	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-		"message": "Ingredient added to cart successfully",
-		"id":      cartItem.ID,
-	})
+	return changeCartQuantity(c)
 }
 
-// @Summary Get user's cart
-// @Description Get all ingredients in user's shopping cart
+// @Summary Update ingredient quantity
+// @Description Change the quantity by the given delta; the item is removed when it reaches zero
 // @Tags cart
 // @Accept json
 // @Produce json
 // @Security ApiKeyAuth
-// @Param email query string false "User email"
+// @Param request body models.CartRequest true "Ingredient and quantity delta"
+// @Success 200 {object} map[string]interface{}
+// @Success 201 {object} map[string]interface{}
+// @Failure 400 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /cart/update-quantity [put]
+func UpdateQuantityCart(c *fiber.Ctx) error {
+	return changeCartQuantity(c)
+}
+
+func changeCartQuantity(c *fiber.Ctx) error {
+	req, err := parseBody[models.CartRequest](c)
+	if err != nil {
+		return err
+	}
+
+	item := models.Cart{UserID: middleware.UserID(c), IngredientID: req.IngredientID}
+	if err := database.DB.Where(&item, "UserID", "IngredientID").Limit(1).Find(&item).Error; err != nil {
+		return serverError("Failed to fetch cart item")
+	}
+
+	isNew := item.ID == 0
+	item.Quantity += req.Quantity
+
+	if item.Quantity <= 0 {
+		if isNew {
+			return badRequest("Cannot add item with zero or negative quantity")
+		}
+		if err := database.DB.Delete(&item).Error; err != nil {
+			return serverError("Failed to remove item from cart")
+		}
+		return c.JSON(fiber.Map{"message": "Ingredient removed from cart"})
+	}
+
+	if err := database.DB.Save(&item).Error; err != nil {
+		return serverError("Failed to update cart")
+	}
+
+	status, message := fiber.StatusOK, "Cart updated successfully"
+	if isNew {
+		status, message = fiber.StatusCreated, "Ingredient added to cart successfully"
+	}
+	return c.Status(status).JSON(fiber.Map{"message": message, "id": item.ID})
+}
+
+// @Summary Get user's cart
+// @Description Get all ingredients in the current user's cart
+// @Tags cart
+// @Produce json
+// @Security ApiKeyAuth
 // @Success 200 {array} models.CartResponse
-// @Failure 404 {object} map[string]string
 // @Failure 500 {object} map[string]string
 // @Router /cart/get [get]
 func GetUserCart(c *fiber.Ctx) error {
-	email := c.Query("q")
-	var userID uint
+	var items []models.Cart
+	if err := database.DB.Where("user_id = ?", middleware.UserID(c)).Order("id").Find(&items).Error; err != nil {
+		return serverError("Failed to fetch cart items")
+	}
 
-	if email != "" {
-		var user models.User
-		if result := database.DB.Where("email = ?", email).First(&user); result.Error != nil {
-			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-				"error": "User not found",
+	ingredientIDs := make([]uint, len(items))
+	for i, item := range items {
+		ingredientIDs[i] = item.IngredientID
+	}
+	ingredients, err := service.FindIngredients(ingredientIDs)
+	if err != nil {
+		return serverError("Failed to fetch cart items")
+	}
+
+	response := []models.CartResponse{}
+	for _, item := range items {
+		if ingredient, ok := ingredients[item.IngredientID]; ok {
+			response = append(response, models.CartResponse{
+				ID:         item.ID,
+				UserID:     item.UserID,
+				Ingredient: ingredient,
+				Quantity:   item.Quantity,
 			})
 		}
-		userID = user.ID
-	} else {
-		userID = c.Locals("userID").(uint)
 	}
-
-	var cartItems []models.Cart
-	if result := database.DB.Where("user_id = ?", userID).Find(&cartItems); result.Error != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to fetch cart items",
-		})
-	}
-
-	var response []models.CartResponse
-	for _, item := range cartItems {
-		var ingredient models.Ingredient
-		database.DB.First(&ingredient, item.IngredientID)
-
-		cartResponse := models.CartResponse{
-			ID:       item.ID,
-			UserID:   item.UserID,
-			Quantity: item.Quantity,
-		}
-
-		cartResponse.Ingredient.ID = ingredient.ID
-		cartResponse.Ingredient.Name = ingredient.Name
-
-		if len(ingredient.Image) > 0 {
-			cartResponse.Ingredient.Image = models.IngredientImagePath(ingredient.ID)
-		}
-
-		response = append(response, cartResponse)
-	}
-
-	return c.Status(fiber.StatusOK).JSON(response)
+	return c.JSON(response)
 }
 
+// @Summary Clear cart
+// @Description Remove all ingredients from the current user's cart
+// @Tags cart
+// @Produce json
+// @Security ApiKeyAuth
+// @Success 200 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /cart/remove-all-ingredients [delete]
 func RemoveAllIngredientsCart(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(uint)
-
-	var result *gorm.DB
-	if result = database.DB.Where("user_id = ?", userID).Delete(&models.Cart{}); result.Error != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to delete ingredients from cart",
-		})
+	result := database.DB.Where("user_id = ?", middleware.UserID(c)).Delete(&models.Cart{})
+	if result.Error != nil {
+		return serverError("Failed to delete ingredients from cart")
 	}
-
 	if result.RowsAffected == 0 {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-			"error": "Not found",
-		})
+		return notFound("Not found")
 	}
-
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"message": "Deleted successfully",
-	})
-}
-
-func UpdateQuantityCart(c *fiber.Ctx) error {
-	var req models.CartUpdateQuantityRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid request body",
-		})
-	}
-
-	var existingCartItem models.Cart
-	result := database.DB.Where("user_id = ? AND ingredient_id = ?", req.UserID, req.IngredientID).First(&existingCartItem)
-
-	if result.RowsAffected > 0 {
-		newQuantity := existingCartItem.Quantity + req.Quantity
-
-		if newQuantity <= 0 {
-			if delErr := database.DB.Delete(&existingCartItem).Error; delErr != nil {
-				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-					"error": "Failed to remove item from cart",
-				})
-			}
-			return c.Status(fiber.StatusOK).JSON(fiber.Map{
-				"message": "Ingredient removed from cart",
-			})
-		}
-
-		existingCartItem.Quantity = newQuantity
-		if result := database.DB.Save(&existingCartItem); result.Error != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-				"error": "Failed to update cart",
-			})
-		}
-
-		return c.Status(fiber.StatusOK).JSON(fiber.Map{
-			"message": "Cart updated successfully",
-			"id":      existingCartItem.ID,
-		})
-	}
-
-	if req.Quantity <= 0 {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Cannot add item with zero or negative quantity",
-		})
-	}
-
-	cartItem := models.Cart{
-		UserID:       req.UserID,
-		IngredientID: req.IngredientID,
-		Quantity:     req.Quantity,
-	}
-
-	if result := database.DB.Create(&cartItem); result.Error != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to add to cart",
-		})
-	}
-
-	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-		"message": "Ingredient added to cart successfully",
-		"id":      cartItem.ID,
-	})
+	return c.JSON(fiber.Map{"message": "Deleted successfully"})
 }

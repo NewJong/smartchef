@@ -12,8 +12,13 @@ type DishIngredientResponse struct {
 	Ingredient IngredientResponse `json:"ingredient"`
 	Quantity   float64            `json:"quantity"`
 }
-type DishIngredientsRequest struct {
-	DishID       uint    `json:"dish_id"`
+
+type DishIngredientRequest struct {
 	IngredientID uint    `json:"ingredient_id"`
 	Quantity     float64 `json:"quantity"`
+}
+
+type AddDishIngredientRequest struct {
+	DishID uint `json:"dish_id"`
+	DishIngredientRequest
 }

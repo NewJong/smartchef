@@ -8,29 +8,13 @@ type Cart struct {
 }
 
 type CartRequest struct {
-	UserID       uint `json:"user_id"`
-	IngredientID uint `json:"ingredient_id" validate:"required"`
-	Quantity     int  `json:"quantity" validate:"required,gt=0"`
+	IngredientID uint `json:"ingredient_id"`
+	Quantity     int  `json:"quantity"`
 }
 
 type CartResponse struct {
-	ID         uint `json:"id"`
-	UserID     uint `json:"user_id"`
-	Ingredient struct {
-		ID    uint   `json:"id"`
-		Name  string `json:"name"`
-		Image string `json:"image,omitempty"`
-	} `json:"ingredient"`
-	Quantity int `json:"quantity"`
-}
-
-type CartRemoveIngredientRequest struct {
-	UserID       uint `json:"user_id" validate:"required"`
-	IngredientID uint `json:"ingredient_id" validate:"required"`
-}
-
-type CartUpdateQuantityRequest struct {
-	UserID       uint `json:"user_id" validate:"required"`
-	IngredientID uint `json:"ingredient_id" validate:"required"`
-	Quantity     int  `json:"quantity" validate:"required"`
+	ID         uint               `json:"id"`
+	UserID     uint               `json:"user_id"`
+	Ingredient IngredientResponse `json:"ingredient"`
+	Quantity   int                `json:"quantity"`
 }

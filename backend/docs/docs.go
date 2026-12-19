@@ -15,22 +15,6 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
-        "/": {
-            "get": {
-                "description": "Configures all API endpoints for the application",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "routes"
-                ],
-                "summary": "Setup all routes for the application",
-                "responses": {}
-            }
-        },
         "/cart/add-ingredients": {
             "post": {
                 "security": [
@@ -38,7 +22,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Add ingredients to user's shopping cart",
+                "description": "Add an ingredient to the current user's cart or increase its quantity",
                 "consumes": [
                     "application/json"
                 ],
@@ -51,8 +35,8 @@ const docTemplate = `{
                 "summary": "Add ingredients to cart",
                 "parameters": [
                     {
-                        "description": "Cart request details",
-                        "name": "ingredients",
+                        "description": "Ingredient and quantity",
+                        "name": "request",
                         "in": "body",
                         "required": true,
                         "schema": {
@@ -103,10 +87,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Get all ingredients in user's shopping cart",
-                "consumes": [
-                    "application/json"
-                ],
+                "description": "Get all ingredients in the current user's cart",
                 "produces": [
                     "application/json"
                 ],
@@ -114,14 +95,6 @@ const docTemplate = `{
                     "cart"
                 ],
                 "summary": "Get user's cart",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "User email",
-                        "name": "email",
-                        "in": "query"
-                    }
-                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -129,6 +102,43 @@ const docTemplate = `{
                             "type": "array",
                             "items": {
                                 "$ref": "#/definitions/models.CartResponse"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/cart/remove-all-ingredients": {
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Remove all ingredients from the current user's cart",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "cart"
+                ],
+                "summary": "Clear cart",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
                             }
                         }
                     },
@@ -153,12 +163,74 @@ const docTemplate = `{
                 }
             }
         },
-        "/dishes": {
-            "get": {
-                "description": "Get a list of all available dishes with their ingredients",
+        "/cart/update-quantity": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Change the quantity by the given delta; the item is removed when it reaches zero",
                 "consumes": [
                     "application/json"
                 ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "cart"
+                ],
+                "summary": "Update ingredient quantity",
+                "parameters": [
+                    {
+                        "description": "Ingredient and quantity delta",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.CartRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/dishes": {
+            "get": {
+                "description": "Get a list of all available dishes with their ingredients",
                 "produces": [
                     "application/json"
                 ],
@@ -188,12 +260,71 @@ const docTemplate = `{
                 }
             }
         },
-        "/dishes-ingredients/{dish_id}": {
-            "get": {
-                "description": "Get all ingredients for a specific dish",
+        "/dishes-ingredients/add": {
+            "post": {
+                "description": "Attach an existing ingredient to an existing dish",
                 "consumes": [
                     "application/json"
                 ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "dishes-ingredients"
+                ],
+                "summary": "Add ingredient to dish",
+                "parameters": [
+                    {
+                        "description": "Dish, ingredient and quantity",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.AddDishIngredientRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/dishes-ingredients/{dish_id}": {
+            "get": {
+                "description": "Get all ingredients for a specific dish",
                 "produces": [
                     "application/json"
                 ],
@@ -253,9 +384,6 @@ const docTemplate = `{
         "/dishes/category": {
             "get": {
                 "description": "Get dishes filtered by category",
-                "consumes": [
-                    "application/json"
-                ],
                 "produces": [
                     "application/json"
                 ],
@@ -305,11 +433,6 @@ const docTemplate = `{
         },
         "/dishes/create": {
             "post": {
-                "security": [
-                    {
-                        "ApiKeyAuth": []
-                    }
-                ],
                 "description": "Create a new dish with ingredients",
                 "consumes": [
                     "application/json"
@@ -336,7 +459,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/models.DishResponse"
+                            "$ref": "#/definitions/models.Dish"
                         }
                     },
                     "400": {
@@ -363,9 +486,6 @@ const docTemplate = `{
         "/dishes/search": {
             "get": {
                 "description": "Search for dishes by name",
-                "consumes": [
-                    "application/json"
-                ],
                 "produces": [
                     "application/json"
                 ],
@@ -420,7 +540,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Add a dish to user's favorites",
+                "description": "Add a dish to the current user's favorites",
                 "consumes": [
                     "application/json"
                 ],
@@ -487,7 +607,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Remove a dish from user's favorites",
+                "description": "Remove a dish from the current user's favorites",
                 "consumes": [
                     "application/json"
                 ],
@@ -536,6 +656,15 @@ const docTemplate = `{
                                 "type": "string"
                             }
                         }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
                     }
                 }
             }
@@ -547,10 +676,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Get all favorite dishes for the current user",
-                "consumes": [
-                    "application/json"
-                ],
+                "description": "Get all favorite dishes of the current user",
                 "produces": [
                     "application/json"
                 ],
@@ -558,15 +684,6 @@ const docTemplate = `{
                     "favorites"
                 ],
                 "summary": "Get user's favorite dishes",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "User email",
-                        "name": "email",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -580,17 +697,8 @@ const docTemplate = `{
                             }
                         }
                     },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
+                    "500": {
+                        "description": "Internal Server Error",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -640,6 +748,261 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/statistics/add": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Record that the current user has eaten a dish",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "statistics"
+                ],
+                "summary": "Add dish to statistics",
+                "parameters": [
+                    {
+                        "description": "Dish",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.StatisticsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/statistics/get/{user_id}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Get dishes eaten by the current user, newest first",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "statistics"
+                ],
+                "summary": "Get statistics",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "User ID",
+                        "name": "user_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.StatisticsResponse"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/statistics/remove": {
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Remove a record from the current user's statistics",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "statistics"
+                ],
+                "summary": "Remove statistics record",
+                "parameters": [
+                    {
+                        "description": "Record",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.StatisticsRequestDelete"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/users/delete/{user_id}": {
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Delete the current user's account",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "Delete user",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "User ID",
+                        "name": "user_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -728,9 +1091,6 @@ const docTemplate = `{
                     }
                 ],
                 "description": "Get the current user's profile information",
-                "consumes": [
-                    "application/json"
-                ],
                 "produces": [
                     "application/json"
                 ],
@@ -742,7 +1102,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/models.UserResponse"
+                            "$ref": "#/definitions/models.User"
                         }
                     },
                     "404": {
@@ -881,20 +1241,27 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "models.AddDishIngredientRequest": {
+            "type": "object",
+            "properties": {
+                "dish_id": {
+                    "type": "integer"
+                },
+                "ingredient_id": {
+                    "type": "integer"
+                },
+                "quantity": {
+                    "type": "number"
+                }
+            }
+        },
         "models.CartRequest": {
             "type": "object",
-            "required": [
-                "ingredient_id",
-                "quantity"
-            ],
             "properties": {
                 "ingredient_id": {
                     "type": "integer"
                 },
                 "quantity": {
-                    "type": "integer"
-                },
-                "user_id": {
                     "type": "integer"
                 }
             }
@@ -906,18 +1273,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "ingredient": {
-                    "type": "object",
-                    "properties": {
-                        "id": {
-                            "type": "integer"
-                        },
-                        "image": {
-                            "type": "string"
-                        },
-                        "name": {
-                            "type": "string"
-                        }
-                    }
+                    "$ref": "#/definitions/models.IngredientResponse"
                 },
                 "quantity": {
                     "type": "integer"
@@ -929,16 +1285,6 @@ const docTemplate = `{
         },
         "models.CreateDishRequest": {
             "type": "object",
-            "required": [
-                "calories",
-                "carbs",
-                "category",
-                "fats",
-                "instruction",
-                "name",
-                "preparation_time",
-                "proteins"
-            ],
             "properties": {
                 "calories": {
                     "type": "integer"
@@ -953,10 +1299,8 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "image": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "string",
+                    "format": "base64"
                 },
                 "ingredients": {
                     "type": "array",
@@ -977,10 +1321,8 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "video_instructions": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "string",
+                    "format": "base64"
                 }
             }
         },
@@ -1006,10 +1348,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "image": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "string"
                 },
                 "instruction": {
                     "type": "string"
@@ -1023,23 +1362,14 @@ const docTemplate = `{
                 "proteins": {
                     "type": "integer"
                 },
-                "user_id": {
-                    "type": "integer"
-                },
                 "video_instructions": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "string",
+                    "format": "base64"
                 }
             }
         },
         "models.DishIngredientRequest": {
             "type": "object",
-            "required": [
-                "ingredient_id",
-                "quantity"
-            ],
             "properties": {
                 "ingredient_id": {
                     "type": "integer"
@@ -1063,50 +1393,6 @@ const docTemplate = `{
                 }
             }
         },
-        "models.DishResponse": {
-            "type": "object",
-            "properties": {
-                "calories": {
-                    "type": "integer"
-                },
-                "carbs": {
-                    "type": "integer"
-                },
-                "category": {
-                    "type": "string"
-                },
-                "created_at": {
-                    "type": "string"
-                },
-                "fats": {
-                    "type": "integer"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "image": {
-                    "type": "string"
-                },
-                "instruction": {
-                    "type": "string"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "preparation_time": {
-                    "type": "integer"
-                },
-                "proteins": {
-                    "type": "integer"
-                },
-                "user_id": {
-                    "type": "integer"
-                },
-                "video_instructions": {
-                    "type": "string"
-                }
-            }
-        },
         "models.DishWithIngredients": {
             "type": "object",
             "properties": {
@@ -1123,14 +1409,8 @@ const docTemplate = `{
         },
         "models.FavoriteDishRequest": {
             "type": "object",
-            "required": [
-                "dish_id"
-            ],
             "properties": {
                 "dish_id": {
-                    "type": "integer"
-                },
-                "user_id": {
                     "type": "integer"
                 }
             }
@@ -1139,10 +1419,8 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "image": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "string",
+                    "format": "base64"
                 }
             }
         },
@@ -1165,15 +1443,10 @@ const docTemplate = `{
         },
         "models.IngredientRequest": {
             "type": "object",
-            "required": [
-                "name"
-            ],
             "properties": {
                 "image": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "string",
+                    "format": "base64"
                 },
                 "name": {
                     "type": "string"
@@ -1196,10 +1469,6 @@ const docTemplate = `{
         },
         "models.LoginRequest": {
             "type": "object",
-            "required": [
-                "email",
-                "password"
-            ],
             "properties": {
                 "email": {
                     "type": "string"
@@ -1216,37 +1485,62 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "user": {
-                    "$ref": "#/definitions/models.UserResponse"
+                    "$ref": "#/definitions/models.User"
                 }
             }
         },
         "models.RegisterRequest": {
             "type": "object",
-            "required": [
-                "email",
-                "password",
-                "user_name"
-            ],
             "properties": {
                 "email": {
                     "type": "string"
                 },
                 "image": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "string",
+                    "format": "base64"
                 },
                 "password": {
-                    "type": "string",
-                    "minLength": 6
+                    "type": "string"
                 },
                 "user_name": {
                     "type": "string"
                 }
             }
         },
-        "models.UserResponse": {
+        "models.StatisticsRequest": {
+            "type": "object",
+            "properties": {
+                "dish_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "models.StatisticsRequestDelete": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "models.StatisticsResponse": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "dish_ingredient": {
+                    "$ref": "#/definitions/models.DishWithIngredients"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "user_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "models.User": {
             "type": "object",
             "properties": {
                 "email": {
@@ -1256,17 +1550,25 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "profile_image": {
-                    "description": "Base64 დაშიფრულია",
-                    "type": "string"
+                    "type": "string",
+                    "format": "base64"
                 },
                 "user_name": {
                     "type": "string"
                 }
             }
         }
+    },
+    "securityDefinitions": {
+        "ApiKeyAuth": {
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header"
+        }
     }
 }`
 
+// SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
 	Version:          "1.0",
 	Host:             "localhost:8888",

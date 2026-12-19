@@ -1,16 +1,25 @@
 package handlers
 
 import (
-	"encoding/base64"
 	"foodapp/database"
+	"foodapp/middleware"
 	"foodapp/models"
 	"foodapp/utils"
-
-	"gorm.io/gorm"
 
 	"github.com/gofiber/fiber/v2"
 	"golang.org/x/crypto/bcrypt"
 )
+
+func requireOwnID(c *fiber.Ctx) error {
+	id, err := c.ParamsInt("user_id")
+	if err != nil {
+		return badRequest("Invalid user ID")
+	}
+	if uint(id) != middleware.UserID(c) {
+		return fiber.NewError(fiber.StatusForbidden, "Forbidden")
+	}
+	return nil
+}
 
 // @Summary Register a new user
 // @Description Register a new user with the provided details
@@ -24,38 +33,33 @@ import (
 // @Failure 500 {object} map[string]string
 // @Router /users/register [post]
 func RegisterUser(c *fiber.Ctx) error {
-	var req models.RegisterRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid request body",
-		})
-	}
-
-	var existingUser models.User
-	if result := database.DB.Where("email = ?", req.Email).First(&existingUser); result.RowsAffected > 0 {
-		return c.Status(fiber.StatusConflict).JSON(fiber.Map{
-			"error": "Email already registered",
-		})
-	}
-
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	req, err := parseBody[models.RegisterRequest](c)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to hash password",
-		})
+		return err
+	}
+	if req.Email == "" || req.Password == "" {
+		return badRequest("Email and password are required")
+	}
+
+	var sameEmail int64
+	database.DB.Model(&models.User{}).Where("email = ?", req.Email).Count(&sameEmail)
+	if sameEmail > 0 {
+		return fiber.NewError(fiber.StatusConflict, "Email already registered")
+	}
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	if err != nil {
+		return serverError("Failed to hash password")
 	}
 
 	user := models.User{
 		UserName:     req.UserName,
 		Email:        req.Email,
-		PasswordHash: string(hashedPassword),
+		PasswordHash: string(hash),
 		ProfileImage: req.Image,
 	}
-
-	if result := database.DB.Create(&user); result.Error != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to create user",
-		})
+	if err := database.DB.Create(&user).Error; err != nil {
+		return serverError("Failed to create user")
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
@@ -76,79 +80,41 @@ func RegisterUser(c *fiber.Ctx) error {
 // @Failure 500 {object} map[string]string
 // @Router /users/login [post]
 func LoginUser(c *fiber.Ctx) error {
-	var req models.LoginRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid request body",
-		})
+	req, err := parseBody[models.LoginRequest](c)
+	if err != nil {
+		return err
 	}
 
 	var user models.User
-	if result := database.DB.Where("email = ?", req.Email).First(&user); result.Error != nil {
-		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-			"error": "Invalid email or password",
-		})
+	err = database.DB.Where("email = ?", req.Email).First(&user).Error
+	if err == nil {
+		err = bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password))
 	}
-
-	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
-		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-			"error": "Invalid email or password",
-		})
+	if err != nil {
+		return fiber.NewError(fiber.StatusUnauthorized, "Invalid email or password")
 	}
 
 	token, err := utils.GenerateJWT(user.ID, user.Email)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to generate token",
-		})
+		return serverError("Failed to generate token")
 	}
-
-	userResponse := models.UserResponse{
-		ID:       user.ID,
-		UserName: user.UserName,
-		Email:    user.Email,
-	}
-
-	if len(user.ProfileImage) > 0 {
-		userResponse.ProfileImage = base64.StdEncoding.EncodeToString(user.ProfileImage)
-	}
-
-	return c.Status(fiber.StatusOK).JSON(models.LoginResponse{
-		Token: token,
-		User:  userResponse,
-	})
+	return c.JSON(models.LoginResponse{Token: token, User: user})
 }
 
 // @Summary Get user profile
 // @Description Get the current user's profile information
 // @Tags users
-// @Accept json
 // @Produce json
 // @Security ApiKeyAuth
-// @Success 200 {object} models.UserResponse
+// @Success 200 {object} models.User
 // @Failure 404 {object} map[string]string
 // @Router /users/profile [get]
 func GetUserProfile(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(uint)
-
 	var user models.User
-	if result := database.DB.First(&user, userID); result.Error != nil {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-			"error": "User not found",
-		})
+	if err := database.DB.First(&user, middleware.UserID(c)).Error; err != nil {
+		return notFound("User not found")
 	}
-
-	userResponse := models.UserResponse{
-		ID:       user.ID,
-		UserName: user.UserName,
-		Email:    user.Email,
-	}
-
-	if len(user.ProfileImage) > 0 {
-		userResponse.ProfileImage = base64.StdEncoding.EncodeToString(user.ProfileImage)
-	}
-
-	return c.Status(fiber.StatusOK).JSON(userResponse)
+	return c.JSON(user)
 }
 
 // @Summary Update profile image
@@ -163,43 +129,40 @@ func GetUserProfile(c *fiber.Ctx) error {
 // @Failure 500 {object} map[string]string
 // @Router /users/profile/image [put]
 func UpdateProfileImage(c *fiber.Ctx) error {
-	var req models.ImageUpdateRequest
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid request body",
-		})
+	req, err := parseBody[models.ImageUpdateRequest](c)
+	if err != nil {
+		return err
 	}
 
-	userID := c.Locals("userID").(uint)
-
-	if result := database.DB.Model(&models.User{}).Where("id = ?", userID).Update("profile_image", req.Image); result.Error != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to update profile image",
-		})
+	user := models.User{ID: middleware.UserID(c)}
+	if err := database.DB.Model(&user).Update("profile_image", req.Image).Error; err != nil {
+		return serverError("Failed to update profile image")
 	}
-
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"message": "Profile image updated successfully",
-	})
+	return c.JSON(fiber.Map{"message": "Profile image updated successfully"})
 }
 
+// @Summary Delete user
+// @Description Delete the current user's account
+// @Tags users
+// @Produce json
+// @Security ApiKeyAuth
+// @Param user_id path int true "User ID"
+// @Success 200 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /users/delete/{user_id} [delete]
 func DeleteUser(c *fiber.Ctx) error {
-	userID := c.Params("user_id")
-
-	var result *gorm.DB
-	if result = database.DB.Where("id = ?", userID).Delete(&models.User{}); result.Error != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to delete user",
-		})
+	if err := requireOwnID(c); err != nil {
+		return err
 	}
 
+	result := database.DB.Delete(&models.User{}, middleware.UserID(c))
+	if result.Error != nil {
+		return serverError("Failed to delete user")
+	}
 	if result.RowsAffected == 0 {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-			"error": "User not found",
-		})
+		return notFound("User not found")
 	}
-
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"message": "User deleted successfully",
-	})
+	return c.JSON(fiber.Map{"message": "User deleted successfully"})
 }
