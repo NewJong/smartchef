@@ -1,237 +1,85 @@
-import React, { useEffect, useState } from 'react';
-import {
-  Modal,
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-} from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { useAuth } from '@/hooks/useAuth';
-import { fetchData } from '@/constants/fetchData';
-import { CartIngredients } from '@/interfaces/CartIngredients';
-import CardIngredientSlider from '@/components/DishesCards/CardIngredientSlider';
+import React, { useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import CartIngredientsSlider from '@/components/CartIngredientsSlider';
 import RecipeGenerator from '@/components/RecipeGenerator';
-import { ModalProps } from '@/interfaces/allInterfaces';
+import Content from '@/components/ui/Content';
+import IconButton from '@/components/ui/IconButton';
+import ScreenModal from '@/components/ui/ScreenModal';
+import StatusMessage from '@/components/ui/StatusMessage';
+import { colors } from '@/constants/theme';
+import { useAuth } from '@/hooks/useAuth';
+import { useCart } from '@/hooks/useCart';
+import { ModalProps } from '@/interfaces/ModalProps';
+import { pluralize } from '@/utils/pluralize';
 
-const CartModal: React.FC<ModalProps> = ({ visible, onClose }) => {
-  const { email, userId } = useAuth();
-  const [ingredients, setIngredients] = useState<CartIngredients[]>([]);
-  const [pages, setPages] = useState<CartIngredients[][]>([]);
-  const [selectedIngredients, setSelectedIngredients] = useState<
-    CartIngredients[]
-  >([]);
+export default function CartModal({ visible, onClose }: ModalProps) {
+  const { user } = useAuth();
+  const { items, loading, error, changeQuantity, clear } = useCart(visible);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
-  useEffect(() => {
-    const fetchIngredients = async () => {
-      if (email) {
-        try {
-          const data = await fetchData(`cart/get?email=${email}`);
-          const safeData = Array.isArray(data) ? data : [];
-          setIngredients(safeData);
-          setPages(chunkArray(safeData, 3));
-        } catch (err) {
-          console.error('Error fetching cart ingredients:', err);
-        }
-      }
-    };
+  const toggleSelected = (id: number) =>
+    setSelectedIds(prev =>
+      prev.includes(id) ? prev.filter(other => other !== id) : [...prev, id],
+    );
 
-    if (visible) fetchIngredients();
-  }, [visible, email]);
-
-  const chunkArray = (array: CartIngredients[], size: number) => {
-    const chunks = [];
-    for (let i = 0; i < array.length; i += size) {
-      chunks.push(array.slice(i, i + size));
-    }
-    return chunks;
-  };
-
-  const onSelectIngredient = (ingredient: CartIngredients) => {
-    setSelectedIngredients(prev => {
-      if (prev.some(item => item.ingredient.id === ingredient.ingredient.id)) {
-        return prev.filter(
-          item => item.ingredient.id !== ingredient.ingredient.id,
-        );
-      } else {
-        return [...prev, ingredient];
-      }
-    });
-  };
-
-  const updateIngredientQuantity = async (
-    ingredient: CartIngredients,
-    delta: number,
-  ) => {
-    if (!userId) {
-      console.error('User id is missing');
-      return;
-    }
-    try {
-      const response = await fetchData('cart/update-quantity', 'PUT', {
-        user_id: userId,
-        ingredient_id: ingredient.ingredient.id,
-        quantity: delta,
-      });
-      if (
-        response.message === 'Cart updated successfully' ||
-        response.message === 'Ingredient removed from cart'
-      ) {
-        setIngredients(prev => {
-          const updatedIngredients = prev
-            .map(item => {
-              if (item.ingredient.id === ingredient.ingredient.id) {
-                const newQuantity = item.quantity + delta;
-                if (newQuantity < 1) {
-                  return null;
-                }
-                return { ...item, quantity: newQuantity };
-              }
-              return item;
-            })
-            .filter(item => item !== null) as CartIngredients[];
-          setPages(chunkArray(updatedIngredients, 3));
-          return updatedIngredients;
-        });
-      } else {
-        console.error('Failed to update cart:', response);
-      }
-    } catch (err) {
-      console.error('Error updating ingredient quantity:', err);
-    }
-  };
-
-  const handleClearCart = async () => {
-    try {
-      const response = await fetchData('cart/remove-all-ingredients', 'DELETE');
-      if (response.message === 'Deleted successfully') {
-        setIngredients([]);
-        setPages([]);
-        setSelectedIngredients([]);
-      } else {
-        console.error('Error:', response);
-      }
-    } catch (error) {
-      console.error('Error clearing cart:', error);
-    }
-  };
-
-  const clearSelectedIngredients = () => {
-    setSelectedIngredients([]);
-  };
+  const selected = items.filter(item =>
+    selectedIds.includes(item.ingredient.id),
+  );
+  const recipeItems = selected.length > 0 ? selected : items;
+  const emptyText = user
+    ? 'Your cart is empty. Open a dish and tap "Add All to Cart".'
+    : 'Log in on the Account tab to use your cart.';
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
-      <ScrollView style={styles.scrollContainer}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.cartTitle}>Cart</Text>
-              <TouchableOpacity
-                style={styles.iconButtonClose}
-                onPress={onClose}
-              >
-                <Ionicons name="close" size={28} color="#0A2533" />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.itemCounterContainer}>
-              <Text style={styles.itemCountText}>
-                {ingredients.length}{' '}
-                {ingredients.length === 1 ? 'item' : 'items'}
-              </Text>
-              <TouchableOpacity
-                style={styles.iconButtonTrash}
-                onPress={handleClearCart}
-              >
-                <Ionicons name="trash-bin-outline" size={20} color="#0A2533" />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.cardIngredientSlider}>
-              <CardIngredientSlider
-                pages={pages}
-                selectedIngredients={selectedIngredients}
-                onSelectIngredient={onSelectIngredient}
-                onUpdateQuantity={updateIngredientQuantity}
+    <ScreenModal visible={visible} onClose={onClose} title="Cart">
+      <ScrollView keyboardShouldPersistTaps="handled">
+        <Content style={styles.content}>
+          {error && <StatusMessage text={error} />}
+          {items.length === 0 ? (
+            !error && <StatusMessage loading={loading} text={emptyText} />
+          ) : (
+            <>
+              <View style={styles.summary}>
+                <Text style={styles.count}>
+                  {pluralize(items.length, 'item')}
+                </Text>
+                <IconButton
+                  icon="trash-bin-outline"
+                  label="Clear cart"
+                  size={20}
+                  onPress={clear}
+                />
+              </View>
+              <CartIngredientsSlider
+                items={items}
+                selectedIds={selectedIds}
+                onSelect={toggleSelected}
+                onChangeQuantity={changeQuantity}
               />
-            </View>
-            <View style={styles.recipeSection}>
               <RecipeGenerator
-                ingredients={
-                  selectedIngredients.length > 0
-                    ? selectedIngredients
-                    : ingredients
-                }
-                onRequestSent={clearSelectedIngredients}
+                ingredients={recipeItems.map(item => item.ingredient.name)}
+                onGenerated={() => setSelectedIds([])}
               />
-            </View>
-          </View>
-        </View>
+            </>
+          )}
+        </Content>
       </ScrollView>
-    </Modal>
+    </ScreenModal>
   );
-};
-
-export default CartModal;
+}
 
 const styles = StyleSheet.create({
-  scrollContainer: {
-    flexGrow: 1,
-    backgroundColor: '#f0f8ff',
+  content: {
+    gap: 16,
+    paddingBottom: 32,
   },
-  modalOverlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: '#f0f8ff',
-  },
-  modalContent: {
-    height: '100%',
-    backgroundColor: '#f0f8ff',
-    borderTopLeftRadius: 40,
-    borderTopRightRadius: 40,
-    paddingTop: 50,
-  },
-  cardIngredientSlider: {
-    marginTop: 8,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative',
-    marginBottom: 12,
-  },
-  cartTitle: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#0A2533',
-    flex: 1,
-    textAlign: 'center',
-  },
-  recipeSection: {
-    marginTop: 0,
-    paddingHorizontal: 28,
-    marginBottom: 20,
-  },
-  iconButtonClose: {
-    padding: 6,
-    position: 'absolute',
-    right: 20,
-  },
-  itemCounterContainer: {
+  summary: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 28,
+    gap: 8,
   },
-  itemCountText: {
+  count: {
     fontSize: 16,
-    color: '#0A2533',
-    fontWeight: '400',
-    marginRight: 8,
-  },
-  iconButtonTrash: {
-    padding: 0,
+    color: colors.text,
   },
 });

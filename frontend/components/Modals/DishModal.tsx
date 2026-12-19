@@ -1,372 +1,253 @@
 import React, { useState } from 'react';
 import {
-  Modal,
-  View,
-  Text,
   Image,
-  TouchableOpacity,
+  Modal,
+  Pressable,
   ScrollView,
   StyleSheet,
+  Text,
+  View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Dish } from '@/interfaces/Dish';
-import { convertBase64ToImage } from '@/constants/convertB64Image';
-import FavoriteButton from '@/components/Buttons/FavoriteButton';
-import { ThemedText } from '@/components/ThemedText';
-import NutrientItem from '@/components/NutrientItem';
-import { Ingredient } from '@/interfaces/Ingredient';
-import AddAllToCartButton from '../Buttons/AddAllToCartButton';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AddAllToCartButton from '@/components/Buttons/AddAllToCartButton';
 import AddToStatisticsButton from '@/components/Buttons/AddToStatisticsButton';
+import FavoriteButton from '@/components/Buttons/FavoriteButton';
+import DishMeta from '@/components/dishes/DishMeta';
+import NutrientList from '@/components/dishes/NutrientList';
+import IngredientRow from '@/components/IngredientRow';
+import { ThemedText } from '@/components/ThemedText';
+import IconButton from '@/components/ui/IconButton';
+import SegmentedControl from '@/components/ui/SegmentedControl';
+import { colors } from '@/constants/theme';
+import { useAuth } from '@/hooks/useAuth';
+import { useResponsive } from '@/hooks/useResponsive';
+import { DishWithIngredients } from '@/interfaces/DishWithIngredients';
+import { getImageUri } from '@/utils/getImageUri';
+import { pluralize } from '@/utils/pluralize';
 
-interface Props {
-  visible: boolean;
-  onClose: () => void;
-  dish: Dish;
-  ingredients: Ingredient[];
-  userId: number;
-  initiallyFavorite: boolean;
-}
+const TABS = ['Ingredients', 'Instructions'] as const;
 
-const splitSteps = (text: string = ''): string[] =>
-  text
+const splitSteps = (instruction: string) =>
+  instruction
     .split(/Step\s*\d+\s*[:.]?/i)
-    .map(t => t.trim())
+    .map(step => step.trim())
     .filter(Boolean);
 
-const DishModal: React.FC<Props> = ({
-  visible,
-  onClose,
-  dish,
-  ingredients,
-  userId,
-  initiallyFavorite,
-}) => {
-  const [activeTab, setActiveTab] = useState<'ingredients' | 'instructions'>(
-    'ingredients',
-  );
+interface Props {
+  item: DishWithIngredients;
+  onClose: () => void;
+}
+
+export default function DishModal({ item, onClose }: Props) {
+  const { isPhone } = useResponsive();
+  const { top, bottom } = useSafeAreaInsets();
+  const [activeTab, setActiveTab] = useState<(typeof TABS)[number]>(TABS[0]);
+  const { dish } = item;
+  const buttonTop = { top: (isPhone ? top : 0) + 16 };
+
   return (
-    <Modal visible={visible} animationType="slide" transparent>
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
+    <Modal
+      visible
+      transparent
+      animationType={isPhone ? 'slide' : 'fade'}
+      onRequestClose={onClose}
+    >
+      <View style={[styles.overlay, !isPhone && styles.dialogOverlay]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View style={isPhone ? styles.fullScreen : styles.dialog}>
           <ScrollView>
             <Image
-              source={{ uri: convertBase64ToImage(dish.image) }}
-              style={styles.dishImage}
+              source={{ uri: getImageUri(dish.image) }}
+              style={styles.image}
             />
-
-            <FavoriteButton
-              dishId={dish.id}
-              userId={userId}
-              initiallyFavorite={initiallyFavorite}
-              buttonStyle="secondary"
-            />
-            <TouchableOpacity style={styles.closeButton} onPress={onClose}>
-              <Ionicons name="close" size={28} color="#0A2533" />
-            </TouchableOpacity>
-
-            <View style={styles.infoDishes}>
-              <View style={styles.titleContainer}>
-                <ThemedText type="title">{dish.name}</ThemedText>
-                <View style={styles.timeContainer}>
-                  <Ionicons name="time-outline" size={20} color={'gray'} />
-                  <Text style={styles.time}> {dish.preparation_time} Min</Text>
+            <View style={[styles.body, { paddingBottom: bottom + 24 }]}>
+              <View>
+                <View style={styles.row}>
+                  <ThemedText type="title" style={styles.title}>
+                    {dish.name}
+                  </ThemedText>
+                  <DishMeta dish={dish} timeOnly />
                 </View>
+                <Text style={styles.muted}>{dish.category}</Text>
               </View>
 
-              <View style={styles.descriptionContainer}>
-                <Text style={styles.descriptionText}>{dish.category}</Text>
-              </View>
-
-              <NutrientItem dish={dish} />
-
-              <View style={styles.tabContainer}>
-                <TouchableOpacity
-                  style={[
-                    styles.tabButton,
-                    activeTab === 'ingredients' && styles.activeTabButton,
-                  ]}
-                  onPress={() => setActiveTab('ingredients')}
-                >
-                  <Text
-                    style={[
-                      styles.tabButtonText,
-                      activeTab === 'ingredients' && styles.activeTabButtonText,
-                    ]}
-                  >
-                    Ingredients
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[
-                    styles.tabButton,
-                    activeTab === 'instructions' && styles.activeTabButton,
-                  ]}
-                  onPress={() => setActiveTab('instructions')}
-                >
-                  <Text
-                    style={[
-                      styles.tabButtonText,
-                      activeTab === 'instructions' &&
-                        styles.activeTabButtonText,
-                    ]}
-                  >
-                    Instructions
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              {activeTab === 'ingredients' ? (
-                <>
-                  <View style={styles.ingredients}>
-                    <ThemedText type="subtitle">Ingredients</ThemedText>
-
-                    <AddToStatisticsButton userId={userId} dishId={dish.id} />
-                  </View>
-                  <Text style={styles.itemCountText}>
-                    {Array.isArray(ingredients) ? ingredients.length : 0}{' '}
-                    {ingredients?.length === 1 ? 'item' : 'items'}
-                  </Text>
-                  {ingredients && ingredients.length > 0 ? (
-                    <>
-                      {ingredients.map(item => (
-                        <View key={item.id} style={styles.ingredientCard}>
-                          <View style={styles.imageWrapper}>
-                            <Image
-                              source={{ uri: convertBase64ToImage(item.image) }}
-                              style={styles.ingredientImage}
-                            />
-                          </View>
-                          <Text style={styles.ingredientName}>{item.name}</Text>
-                          <View style={styles.quantityWrapper}>
-                            <Text style={styles.quantityText}>
-                              {item.quantity}
-                            </Text>
-                          </View>
-                        </View>
-                      ))}
-
-                      <AddAllToCartButton
-                        userId={userId}
-                        ingredients={ingredients}
-                      />
-                    </>
-                  ) : (
-                    <ThemedText type="link">
-                      No ingredients available.
-                    </ThemedText>
-                  )}
-                </>
+              <NutrientList dish={dish} />
+              <SegmentedControl
+                options={TABS}
+                value={activeTab}
+                onChange={setActiveTab}
+              />
+              {activeTab === 'Ingredients' ? (
+                <IngredientsTab item={item} />
               ) : (
-                <>
-                  <ThemedText type="subtitle">Instructions</ThemedText>
-                  {splitSteps(dish.instruction).length > 1 ? (
-                    <View style={styles.stepsList}>
-                      {splitSteps(dish.instruction).map((step, i) => (
-                        <View key={i} style={styles.stepRow}>
-                          <View style={styles.stepBadge}>
-                            <Text style={styles.stepBadgeText}>{i + 1}</Text>
-                          </View>
-                          <Text style={styles.stepText}>{step}</Text>
-                        </View>
-                      ))}
-                    </View>
-                  ) : (
-                    <Text style={styles.instructionsText}>
-                      {dish.instruction}
-                    </Text>
-                  )}
-                </>
+                <InstructionsTab instruction={dish.instruction} />
               )}
             </View>
           </ScrollView>
+          <IconButton
+            icon="close"
+            label="Close dish"
+            onPress={onClose}
+            style={[styles.closeButton, buttonTop]}
+          />
+          <FavoriteButton
+            item={item}
+            style={[styles.favoriteButton, buttonTop]}
+          />
         </View>
       </View>
     </Modal>
   );
+}
+
+function IngredientsTab({ item }: { item: DishWithIngredients }) {
+  const { user } = useAuth();
+  const { dish, ingredients } = item;
+
+  return (
+    <>
+      <View>
+        <View style={styles.row}>
+          <ThemedText type="subtitle">Ingredients</ThemedText>
+          {user && <AddToStatisticsButton dishId={dish.id} />}
+        </View>
+        <Text style={styles.muted}>
+          {pluralize(ingredients.length, 'item')}
+        </Text>
+      </View>
+      {ingredients.map(ingredient => (
+        <IngredientRow key={ingredient.id} ingredient={ingredient}>
+          <Text style={styles.quantity}>{ingredient.quantity}</Text>
+        </IngredientRow>
+      ))}
+      {!user && (
+        <Text style={styles.muted}>
+          Log in to add ingredients to your cart and track statistics.
+        </Text>
+      )}
+      {user && ingredients.length > 0 && (
+        <AddAllToCartButton ingredients={ingredients} />
+      )}
+    </>
+  );
+}
+
+function InstructionsTab({ instruction }: { instruction: string }) {
+  const steps = splitSteps(instruction);
+
+  return (
+    <>
+      <ThemedText type="subtitle">Instructions</ThemedText>
+      {steps.length > 1 ? (
+        steps.map((step, index) => (
+          <View key={index} style={styles.step}>
+            <View style={styles.stepBadge}>
+              <Text style={styles.stepNumber}>{index + 1}</Text>
+            </View>
+            <Text style={styles.stepText}>{step}</Text>
+          </View>
+        ))
+      ) : (
+        <Text style={styles.instruction}>{instruction}</Text>
+      )}
+    </>
+  );
+}
+
+const bodyText = {
+  fontSize: 16,
+  lineHeight: 24,
+  color: colors.textBody,
 };
 
-export default DishModal;
-
 const styles = StyleSheet.create({
-  modalOverlay: {
+  overlay: {
     flex: 1,
-    justifyContent: 'flex-end',
   },
-  modalContent: {
-    backgroundColor: '#ffffff',
-    height: '100%',
-  },
-  infoDishes: {
-    paddingTop: 28,
-    paddingLeft: 24,
-    paddingRight: 24,
-    borderTopLeftRadius: 40,
-    borderTopRightRadius: 40,
-    backgroundColor: '#ffffff',
-    marginTop: -32,
-  },
-  closeButton: {
-    position: 'absolute',
-    top: 20,
-    left: 20,
-    backgroundColor: 'white',
-    padding: 6,
-    borderRadius: 12,
-    width: 40,
-    height: 40,
+  dialogOverlay: {
     alignItems: 'center',
     justifyContent: 'center',
+    padding: 24,
+    backgroundColor: 'rgba(10,37,51,0.5)',
   },
-  dishImage: {
+  fullScreen: {
+    flex: 1,
+    backgroundColor: colors.surface,
+  },
+  dialog: {
+    width: '100%',
+    maxWidth: 760,
+    maxHeight: '100%',
+    borderRadius: 24,
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
+  },
+  image: {
     width: '100%',
     height: 300,
   },
-  titleContainer: {
+  body: {
+    gap: 20,
+    marginTop: -32,
+    paddingTop: 28,
+    paddingHorizontal: 24,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    backgroundColor: colors.surface,
+  },
+  closeButton: {
+    position: 'absolute',
+    left: 16,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+  },
+  favoriteButton: {
+    position: 'absolute',
+    right: 16,
+    width: 40,
+    height: 40,
+  },
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
   },
-  timeContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-  },
-  time: {
-    color: 'gray',
-    fontSize: 16,
-  },
-  descriptionContainer: {
-    marginTop: 4,
-    marginBottom: 16,
-  },
-  descriptionText: {
-    fontSize: 16,
-    color: '#748189',
-  },
-
-  tabContainer: {
-    flexDirection: 'row',
-    backgroundColor: '#E6EBF2',
-    borderRadius: 12,
-    padding: 4,
-    marginTop: 24,
-    marginBottom: 28,
-  },
-  tabButton: {
+  title: {
     flex: 1,
-    borderRadius: 16,
-    alignItems: 'center',
-    paddingVertical: 12,
   },
-  tabButtonText: {
-    color: '#0A2533',
+  muted: {
+    marginTop: 4,
     fontSize: 16,
-    fontWeight: '500',
+    color: colors.textMuted,
   },
-  activeTabButton: {
-    backgroundColor: '#0A2533',
-  },
-  activeTabButtonText: {
-    color: '#ffffff',
-  },
-  ingredients: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 2,
-  },
-
-  itemCountText: {
-    fontSize: 16,
-    color: '#748189',
-    fontWeight: '400',
-    marginBottom: 12,
-  },
-
-  ingredientCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    marginVertical: 8,
-    shadowOpacity: 0.24,
-    shadowRadius: 6,
-    elevation: 6,
-  },
-
-  imageWrapper: {
-    width: 60,
-    height: 60,
-    borderRadius: 12,
-    backgroundColor: '#e6ebf2',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-
-  ingredientImage: {
-    width: 48,
-    height: 48,
-    borderRadius: 8,
-  },
-
-  ingredientName: {
-    flex: 1,
-    fontSize: 18,
-    color: '#0A2533',
-    fontWeight: 'bold',
-  },
-
-  quantityWrapper: {
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  quantityText: {
-    fontSize: 18,
-    color: '#0A2533',
+  quantity: {
+    fontSize: 17,
     fontWeight: '600',
+    color: colors.text,
   },
-
-  stepsList: {
-    marginVertical: 16,
-  },
-  stepRow: {
+  step: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 14,
+    gap: 12,
   },
   stepBadge: {
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: '#70B9BE',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
-    marginTop: 1,
+    backgroundColor: colors.primary,
   },
-  stepBadgeText: {
-    color: '#fff',
-    fontWeight: 'bold',
+  stepNumber: {
     fontSize: 13,
+    fontWeight: 'bold',
+    color: colors.surface,
   },
   stepText: {
+    ...bodyText,
     flex: 1,
-    fontSize: 16,
-    color: '#4a5a63',
-    lineHeight: 24,
   },
-  instructionsText: {
-    fontSize: 16,
-    color: '#748189',
-    marginVertical: 16,
-    lineHeight: 24,
-  },
+  instruction: bodyText,
 });

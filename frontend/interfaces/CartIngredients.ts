@@ -1,8 +1,6 @@
-export interface CartIngredients{
-    ingredient: {
-        id: number,
-        name: string,
-        image: string
-    }
-    quantity: number
+import { Ingredient } from './Ingredient';
+
+export interface CartIngredients {
+  ingredient: Omit<Ingredient, 'quantity'>;
+  quantity: number;
 }

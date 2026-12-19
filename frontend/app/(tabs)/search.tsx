@@ -1,220 +1,151 @@
-import React, { useMemo, useState } from 'react';
-import { StyleSheet, ScrollView, View, TextInput } from 'react-native';
+import React, { useState } from 'react';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ThemedText } from '@/components/ThemedText';
-import { useFavoriteDishes } from '@/hooks/useFavoriteDishes';
-import { useDishModal } from '@/hooks/useDishModal';
-import { useAuth } from '@/hooks/useAuth';
-import DishModal from '@/components/Modals/DishModal';
-import DishCard2 from '@/components/DishesCards/DishCard2';
-import DishCard3 from '@/components/DishesCards/DishCard3';
-import useDishes from '@/hooks/useDishes';
 import CategorySelectorButtons from '@/components/Buttons/CategorySelectorButtons';
 import ViewAllButton from '@/components/Buttons/ViewAllButton';
-import SearchResultsModal from '@/components/Modals/SearchResultsModal';
-import { fetchData } from '@/constants/fetchData';
+import DishMiniCard from '@/components/dishes/DishMiniCard';
+import DishRowCard from '@/components/dishes/DishRowCard';
+import DishListModal from '@/components/Modals/DishListModal';
+import Content from '@/components/ui/Content';
+import Grid from '@/components/ui/Grid';
+import Screen from '@/components/ui/Screen';
+import Section from '@/components/ui/Section';
+import Shelf from '@/components/ui/Shelf';
+import StatusMessage from '@/components/ui/StatusMessage';
+import { colors, shadow } from '@/constants/theme';
+import { useCategoryFilter } from '@/hooks/useCategoryFilter';
+import { useDishes } from '@/hooks/useDishes';
+import { useDishModal } from '@/hooks/useDishModal';
 import { DishWithIngredients } from '@/interfaces/DishWithIngredients';
+import { fetchData, getErrorMessage } from '@/utils/fetchData';
+import { sortDishes } from '@/utils/sortDishes';
+
+const QUICK_DISHES = 6;
 
 export default function SearchScreen() {
-  const { isLoggedIn, email, userId } = useAuth();
-  const { modalVisible, selected, openModal, closeModal } = useDishModal();
-  const { dishes } = useDishes();
-  const { favoriteDishes } = useFavoriteDishes(email, isLoggedIn);
-  const [searchError, setSearchError] = useState<string | null>(null);
+  const { dishes, loading, error } = useDishes();
+  const { filtered, categoryProps } = useCategoryFilter(dishes);
+  const { openDish, dishModal } = useDishModal();
 
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [searchResults, setSearchResults] = useState<DishWithIngredients[]>([]);
-  const [searchModalVisible, setSearchModalVisible] = useState<boolean>(false);
-
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
-  const categories = [
-    'All',
-    ...new Set(dishes.map(dish => dish.dish.category)),
-  ];
-
-  const filteredDishes = useMemo(() => {
-    if (selectedCategory === 'All') return dishes;
-    return dishes.filter(dish => dish.dish.category === selectedCategory);
-  }, [dishes, selectedCategory]);
-
-  const dishesSortedByCalories = [...filteredDishes].sort(
-    (a, b) => a.dish.calories - b.dish.calories,
-  );
-  const dishesSortedByTime = [...filteredDishes].sort(
-    (a, b) => a.dish.preparation_time - b.dish.preparation_time,
-  );
-
-  const topDishesByCalories = dishesSortedByCalories.slice(0, 5);
-  const topDishesByTime = dishesSortedByTime.slice(0, 5);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<DishWithIngredients[]>([]);
+  const [message, setMessage] = useState<string | null>(null);
+  const [resultsVisible, setResultsVisible] = useState(false);
 
   const handleSearch = async () => {
+    const text = query.trim();
+    if (!text) return;
     try {
-      const data = await fetchData(
-        `dishes/search?q=${encodeURIComponent(searchQuery)}`,
+      setResults(
+        await fetchData<DishWithIngredients[]>(
+          `dishes/search?q=${encodeURIComponent(text)}`,
+        ),
       );
-      if (!data || data.length === 0) {
-        setSearchResults([]);
-        setSearchError(`No recipes found for "${searchQuery}"`);
-      } else {
-        setSearchResults(data);
-        setSearchError(null);
-      }
-    } catch (error) {
-      console.error('Search error:', error);
-      setSearchResults([]);
-      setSearchError('An error occurred during search. Please try again.');
-    } finally {
-      setSearchModalVisible(true);
+      setMessage(`No recipes found for "${text}"`);
+    } catch (err) {
+      setResults([]);
+      setMessage(getErrorMessage(err));
     }
-  };
-
-  const closeSearchModal = () => {
-    setSearchModalVisible(false);
+    setResultsVisible(true);
   };
 
   return (
-    <View style={styles.mainContainer}>
-      <View style={styles.searchContainer}>
-        <Ionicons
-          name="search-outline"
-          size={24}
-          color="#0A2533"
-          style={styles.searchIcon}
-        />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search"
-          placeholderTextColor="#97A2B0"
-          returnKeyType="search"
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          onSubmitEditing={handleSearch}
-        />
-      </View>
-      <View style={styles.categoryContainer}>
-        <CategorySelectorButtons
-          categories={categories}
-          selectedCategory={selectedCategory}
-          setSelectedCategory={setSelectedCategory}
-        />
-      </View>
+    <Screen>
+      <Content style={styles.header}>
+        <View style={styles.searchBar}>
+          <Ionicons name="search-outline" size={24} color={colors.text} />
+          <TextInput
+            style={styles.input}
+            placeholder="Search"
+            placeholderTextColor={colors.textMuted}
+            returnKeyType="search"
+            value={query}
+            onChangeText={setQuery}
+            onSubmitEditing={handleSearch}
+          />
+        </View>
+      </Content>
+
       <ScrollView>
-        <View style={styles.lowCaloriesDishes}>
-          <ThemedText type="title">Low calorie dishes</ThemedText>
-          <ViewAllButton sort="calories_asc" />
-        </View>
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.cardsContainer}
-        >
-          {topDishesByCalories.map(item => (
-            <DishCard2
-              key={item.dish.id}
-              dish={item.dish}
-              onPress={() => openModal(item.dish, item.ingredients)}
-            />
-          ))}
-        </ScrollView>
-
-        <View style={styles.quickCookingDishes}>
-          <ThemedText type="title">Quick Cooking</ThemedText>
-          <ViewAllButton sort="time_asc" />
-        </View>
-
-        <View style={styles.cardsContainer}>
-          {topDishesByTime.map(item => {
-            const isFavorite = favoriteDishes.some(
-              fav => fav.dish.id === item.dish.id,
-            );
-            return (
-              <DishCard3
-                key={item.dish.id}
-                dish={item.dish}
-                onPress={() => openModal(item.dish, item.ingredients)}
-                initiallyFavorite={isFavorite}
-              />
-            );
-          })}
-        </View>
+        <Content>
+          {dishes.length === 0 ? (
+            <StatusMessage loading={loading} text={error} />
+          ) : (
+            <>
+              <View style={styles.categories}>
+                <CategorySelectorButtons {...categoryProps} />
+              </View>
+              <Section
+                title="Low calorie dishes"
+                action={<ViewAllButton sort="calories_asc" />}
+              >
+                <Shelf
+                  items={sortDishes(filtered, 'calories_asc')}
+                  columns={{ tablet: 5, desktop: 8 }}
+                  phoneCardWidth={108}
+                  renderItem={item => (
+                    <DishMiniCard
+                      key={item.dish.id}
+                      item={item}
+                      onPress={() => openDish(item)}
+                    />
+                  )}
+                />
+              </Section>
+              <Section
+                title="Quick Cooking"
+                action={<ViewAllButton sort="time_asc" />}
+              >
+                <Grid columns={{ phone: 1, tablet: 2, desktop: 3 }}>
+                  {sortDishes(filtered, 'time_asc')
+                    .slice(0, QUICK_DISHES)
+                    .map(item => (
+                      <DishRowCard
+                        key={item.dish.id}
+                        item={item}
+                        onPress={() => openDish(item)}
+                      />
+                    ))}
+                </Grid>
+              </Section>
+            </>
+          )}
+        </Content>
       </ScrollView>
 
-      {selected && (
-        <DishModal
-          visible={modalVisible}
-          onClose={closeModal}
-          dish={selected.dish}
-          ingredients={selected.ingredients}
-          userId={userId!}
-          initiallyFavorite={favoriteDishes.some(
-            fav => fav.dish.id === selected.dish.id,
-          )}
-        />
-      )}
-
-      <SearchResultsModal
-        visible={searchModalVisible}
-        onClose={closeSearchModal}
-        results={searchResults}
-        errorMessage={searchError}
-        query={searchQuery}
+      <DishListModal
+        visible={resultsVisible}
+        onClose={() => setResultsVisible(false)}
+        title="Search Results"
+        dishes={results}
+        message={message}
       />
-    </View>
+      {dishModal}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  mainContainer: {
-    flex: 1,
-    paddingTop: 50,
-    backgroundColor: '#f0f8ff',
+  header: {
+    marginBottom: 16,
   },
-  searchContainer: {
+  searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
-    borderRadius: 18,
+    gap: 12,
     paddingHorizontal: 16,
-    paddingVertical: 8,
-    marginHorizontal: 28,
-    marginVertical: 16,
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
-    elevation: 8,
+    paddingVertical: 10,
+    borderRadius: 18,
+    backgroundColor: colors.surface,
+    ...shadow,
   },
-  searchIcon: {
-    marginRight: 12,
-  },
-  searchInput: {
+  input: {
     flex: 1,
+    minWidth: 0,
     fontSize: 18,
-    color: '#0A2533',
+    color: colors.text,
   },
-  categoryContainer: {
-    paddingBottom: 12,
-    paddingLeft: 28,
-    borderBottomWidth: 1,
-    borderBottomColor: '#ccc', 
-  },
-  lowCaloriesDishes: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 28,
-    marginTop: 12,
-  },
-  cardsContainer: {
-    paddingHorizontal: 28,
-    paddingTop: 16,
-  },
-  quickCookingDishes: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 28,
-    marginTop: 12,
+  categories: {
+    marginBottom: 20,
   },
 });

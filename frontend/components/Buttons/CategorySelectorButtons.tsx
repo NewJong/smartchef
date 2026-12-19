@@ -1,74 +1,82 @@
 import React from 'react';
 import {
-  StyleSheet,
   ScrollView,
-  TouchableOpacity,
+  StyleSheet,
   Text,
-  ViewStyle,
-  StyleProp,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+import { colors } from '@/constants/theme';
+import { useResponsive } from '@/hooks/useResponsive';
 
-interface CategorySelectorButtonsProps {
+interface Props {
   categories: string[];
   selectedCategory: string;
   setSelectedCategory: (category: string) => void;
-  style?: StyleProp<Pick<ViewStyle, 'paddingLeft'>>;
 }
 
-const CategorySelectorButtonsButtons: React.FC<
-  CategorySelectorButtonsProps
-> = ({ categories, selectedCategory, setSelectedCategory }) => {
+export default function CategorySelectorButtons({
+  categories,
+  selectedCategory,
+  setSelectedCategory,
+}: Props) {
+  const { isPhone, gutter } = useResponsive();
+
+  const buttons = categories.map(category => {
+    const selected = category === selectedCategory;
+    return (
+      <TouchableOpacity
+        key={category}
+        style={[styles.button, selected && styles.selectedButton]}
+        onPress={() => setSelectedCategory(category)}
+      >
+        <Text style={[styles.text, selected && styles.selectedText]}>
+          {category}
+        </Text>
+      </TouchableOpacity>
+    );
+  });
+
+  if (!isPhone) {
+    return <View style={[styles.buttons, styles.wrapped]}>{buttons}</View>;
+  }
+
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.buttonsContainer}
-      style={[{ flexGrow: 0 }]}
+      style={[styles.scroll, { marginHorizontal: -gutter }]}
+      contentContainerStyle={[styles.buttons, { paddingHorizontal: gutter }]}
     >
-      {categories.map(item => (
-        <TouchableOpacity
-          key={item}
-          style={[
-            styles.button,
-            selectedCategory === item && styles.selectedButton,
-          ]}
-          onPress={() => setSelectedCategory(item)}
-        >
-          <Text
-            style={[
-              styles.buttonText,
-              selectedCategory === item && styles.selectedText,
-            ]}
-          >
-            {item}
-          </Text>
-        </TouchableOpacity>
-      ))}
+      {buttons}
     </ScrollView>
   );
-};
-
-export default CategorySelectorButtonsButtons;
+}
 
 const styles = StyleSheet.create({
-  buttonsContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  scroll: {
     flexGrow: 0,
   },
+  buttons: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  wrapped: {
+    flexWrap: 'wrap',
+  },
   button: {
-    backgroundColor: 'white',
+    paddingVertical: 10,
+    paddingHorizontal: 18,
     borderRadius: 40,
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    marginRight: 12,
+    backgroundColor: colors.surface,
   },
   selectedButton: {
-    backgroundColor: '#70B9BE',
+    backgroundColor: colors.primary,
   },
-  buttonText: {
+  text: {
     fontSize: 16,
     fontWeight: '500',
+    color: colors.text,
   },
   selectedText: {
     color: 'white',

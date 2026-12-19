@@ -1,45 +1,32 @@
-import { fetchData } from "@/constants/fetchData";
-import { Dish } from "@/interfaces/Dish";
-import { Ingredient } from "@/interfaces/Ingredient";
-import { useEffect, useState } from "react";
+import { useEffect, useState } from 'react';
+import { DishWithIngredients } from '@/interfaces/DishWithIngredients';
+import { fetchData, getErrorMessage } from '@/utils/fetchData';
 
-type DishEntry = { dish: Dish; ingredients: Ingredient[] };
+let dishesRequest: Promise<DishWithIngredients[]> | null = null;
 
-let cachedDishes: DishEntry[] | null = null;
-let inflight: Promise<DishEntry[] | null> | null = null;
-
-const loadAllDishes = (): Promise<DishEntry[] | null> => {
-    if (cachedDishes) return Promise.resolve(cachedDishes);
-    if (!inflight) {
-        inflight = fetchData("dishes").then((data) => {
-            inflight = null;
-            if (Array.isArray(data)) cachedDishes = data;
-            return cachedDishes;
-        });
-    }
-    return inflight;
+const loadDishes = () => {
+  dishesRequest ??= fetchData<DishWithIngredients[]>('dishes').catch(error => {
+    dishesRequest = null;
+    throw error;
+  });
+  return dishesRequest;
 };
 
-const useDishes = () => {
-    const [dishes, setDishes] = useState<DishEntry[]>(cachedDishes ?? []);
-    const [loading, setLoading] = useState(!cachedDishes);
-    const [error, setError] = useState<string | null>(null);
+export function useDishes() {
+  const [dishes, setDishes] = useState<DishWithIngredients[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-    useEffect(() => {
-        let alive = true;
-        if (cachedDishes) return;
-        loadAllDishes().then((data) => {
-            if (!alive) return;
-            if (data) setDishes(data);
-            else setError("Error");
-            setLoading(false);
-        });
-        return () => {
-            alive = false;
-        };
-    }, []);
+  useEffect(() => {
+    let active = true;
+    loadDishes()
+      .then(data => active && setDishes(data))
+      .catch(err => active && setError(getErrorMessage(err)))
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, []);
 
-    return { dishes, loading, error };
-};
-
-export default useDishes;
+  return { dishes, loading, error };
+}

@@ -20,7 +20,7 @@ describe('CategorySelectorButtonsButtons Component', () => {
         categories={categories}
         selectedCategory={selectedCategory}
         setSelectedCategory={setSelectedCategory}
-      />
+      />,
     );
 
     categories.forEach(category => {
@@ -34,13 +34,11 @@ describe('CategorySelectorButtonsButtons Component', () => {
         categories={categories}
         selectedCategory="Lunch"
         setSelectedCategory={setSelectedCategory}
-      />
+      />,
     );
     const selectedButton = getByText('Lunch');
     expect(selectedButton.props.style).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ color: 'white' }),
-      ])
+      expect.arrayContaining([expect.objectContaining({ color: 'white' })]),
     );
   });
 
@@ -50,7 +48,7 @@ describe('CategorySelectorButtonsButtons Component', () => {
         categories={categories}
         selectedCategory={selectedCategory}
         setSelectedCategory={setSelectedCategory}
-      />
+      />,
     );
     const button = getByText('Dinner');
 

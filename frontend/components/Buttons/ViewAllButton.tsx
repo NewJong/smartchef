@@ -1,25 +1,22 @@
 import React, { useState } from 'react';
-import { TouchableOpacity, View } from 'react-native';
+import { TouchableOpacity } from 'react-native';
+import ViewAllModal from '@/components/Modals/ViewAllModal';
 import { ThemedText } from '@/components/ThemedText';
-import ViewAllModal from '../Modals/ViewAllModal';
-import { Sort } from '@/interfaces/allInterfaces';
+import { SortOption } from '@/utils/sortDishes';
 
-const ViewAllButton: React.FC<Sort> = ({ sort }) => {
-  const [modalVisible, setModalVisible] = useState(false);
+export default function ViewAllButton({ sort }: { sort?: SortOption }) {
+  const [visible, setVisible] = useState(false);
 
   return (
-    <View>
-      <TouchableOpacity onPress={() => setModalVisible(true)}>
-        <ThemedText type="viewAll">View all</ThemedText>
+    <>
+      <TouchableOpacity onPress={() => setVisible(true)}>
+        <ThemedText type="action">View all</ThemedText>
       </TouchableOpacity>
-
       <ViewAllModal
-        visible={modalVisible}
-        onClose={() => setModalVisible(false)}
+        visible={visible}
+        onClose={() => setVisible(false)}
         sort={sort}
       />
-    </View>
+    </>
   );
-};
-
-export default ViewAllButton;
+}

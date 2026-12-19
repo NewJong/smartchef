@@ -1,136 +1,111 @@
-import { StyleSheet, ScrollView, View, TouchableOpacity } from 'react-native';
-import { ThemedText } from '@/components/ThemedText';
-import { Ionicons } from '@expo/vector-icons';
-import Login from '@/components/Login';
-import DishCard1 from '@/components/DishesCards/DishCard1';
-import { useAuth } from '@/hooks/useAuth';
-import DishModal from '@/components/Modals/DishModal';
-import { useDishModal } from '@/hooks/useDishModal';
-import { useFavoriteDishes } from '@/hooks/useFavoriteDishes';
-import SortDropdown from '@/components/SortDropdown';
-import { useState } from 'react';
-import { useSortedDishes } from '@/hooks/useSortedDishes';
-import StatisticsModal from '@/components/Modals/StatisticsModal';
-import { SortOption } from '@/interfaces/allInterfaces';
-import { useIsFocused } from '@react-navigation/native';
+import React, { useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import SortButton from '@/components/Buttons/SortButton';
+import DishGrid from '@/components/dishes/DishGrid';
+import AuthModal from '@/components/Modals/AuthModal';
 import SettingsModal from '@/components/Modals/SettingsModal';
+import StatisticsModal from '@/components/Modals/StatisticsModal';
+import ProfileCard from '@/components/ProfileCard';
+import Content from '@/components/ui/Content';
+import IconButton from '@/components/ui/IconButton';
+import Screen from '@/components/ui/Screen';
+import ScreenHeader from '@/components/ui/ScreenHeader';
+import Section from '@/components/ui/Section';
+import StatusMessage from '@/components/ui/StatusMessage';
+import { colors } from '@/constants/theme';
+import { useAuth } from '@/hooks/useAuth';
+import { useDishModal } from '@/hooks/useDishModal';
+import { useFavorites } from '@/hooks/useFavorites';
+import { SortOption, sortDishes } from '@/utils/sortDishes';
+
+type OpenModal = 'auth' | 'settings' | 'statistics' | null;
 
 export default function AccountScreen() {
-  const isFocused = useIsFocused();
-  const { isLoggedIn, email, userId } = useAuth();
-  const { favoriteDishes } = useFavoriteDishes(email, isLoggedIn, isFocused);
-  const { modalVisible, selected, openModal, closeModal } = useDishModal();
+  const { user, signOut } = useAuth();
+  const { favoriteDishes } = useFavorites();
+  const { openDish, dishModal } = useDishModal();
+  const [openModal, setOpenModal] = useState<OpenModal>(null);
+  const [sort, setSort] = useState<SortOption>('calories_desc');
 
-  const [statisticsVisible, setStatisticsVisible] = useState(false);
-  const [settingsVisible, setSettingsVisible] = useState(false);
-  const [filtersVisible, setFiltersVisible] = useState(false);
-  const [sortOption, setSortOption] = useState<SortOption>('calories_desc');
-  const sortedDishes = useSortedDishes(favoriteDishes, sortOption);
+  const closeModal = () => setOpenModal(null);
 
   return (
-    <View style={styles.mainContainer}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => setStatisticsVisible(true)}>
-          <Ionicons name="stats-chart-outline" size={24} color="black" />
-        </TouchableOpacity>
-        <ThemedText type="title">Account</ThemedText>
-        <TouchableOpacity onPress={() => setSettingsVisible(true)}>
-          <Ionicons name="settings-outline" size={24} color="black" />
-        </TouchableOpacity>
-      </View>
-      <View style={styles.container}>
-        <Login></Login>
-        <View style={styles.sectionHeader}>
-          <ThemedText type="title">My Favorites Dishes</ThemedText>
-          <TouchableOpacity
-            style={styles.filtersButton}
-            onPress={() => setFiltersVisible(prev => !prev)}
-          >
-            <Ionicons name="filter-sharp" size={24} color="#0A2533" />
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      <ScrollView style={styles.container}>
-        <View style={styles.cardsContainer}>
-          {sortedDishes.map(item => {
-            const isFavorite = favoriteDishes.some(
-              fav => fav.dish.id === item.dish.id,
-            );
-            return (
-              <DishCard1
-                key={item.dish.id}
-                dish={item.dish}
-                onPress={() => openModal(item.dish, item.ingredients)}
-                initiallyFavorite={isFavorite}
+    <Screen>
+      <ScreenHeader
+        title="Account"
+        left={
+          <IconButton
+            icon="stats-chart-outline"
+            label="Open statistics"
+            onPress={() => setOpenModal('statistics')}
+          />
+        }
+        right={
+          <IconButton
+            icon="settings-outline"
+            label="Open settings"
+            onPress={() => setOpenModal('settings')}
+          />
+        }
+      />
+      <ScrollView>
+        <Content>
+          <View style={styles.profile}>
+            <ProfileCard guestTitle="Log in to your account">
+              <IconButton
+                icon={user ? 'log-out-outline' : 'log-in-outline'}
+                label={user ? 'Log out' : 'Log in'}
+                size={20}
+                onPress={() => (user ? signOut() : setOpenModal('auth'))}
+                style={styles.authButton}
               />
-            );
-          })}
-        </View>
+            </ProfileCard>
+          </View>
+          <Section
+            title="My Favorite Dishes"
+            action={<SortButton value={sort} onChange={setSort} />}
+          >
+            {favoriteDishes.length > 0 ? (
+              <DishGrid
+                items={sortDishes(favoriteDishes, sort)}
+                onPress={openDish}
+              />
+            ) : (
+              <StatusMessage
+                text={
+                  user
+                    ? 'Tap the heart on a dish to save it here.'
+                    : 'Log in to see your favorite dishes.'
+                }
+              />
+            )}
+          </Section>
+        </Content>
       </ScrollView>
 
-      {selected && (
-        <DishModal
-          visible={modalVisible}
-          onClose={closeModal}
-          dish={selected.dish}
-          ingredients={selected.ingredients}
-          userId={userId!}
-          initiallyFavorite={favoriteDishes.some(
-            fav => fav.dish.id === selected.dish.id,
-          )}
-        />
-      )}
-      <SortDropdown
-        visible={filtersVisible}
-        sortOption={sortOption}
-        onChange={(option: SortOption) => setSortOption(option)}
-        onToggle={() => setFiltersVisible(prev => !prev)}
-        style={{ top: 272, right: 24 }}
-      />
+      <AuthModal visible={openModal === 'auth'} onClose={closeModal} />
+      <SettingsModal visible={openModal === 'settings'} onClose={closeModal} />
       <StatisticsModal
-        visible={statisticsVisible}
-        onClose={() => setStatisticsVisible(false)}
+        visible={openModal === 'statistics'}
+        onClose={closeModal}
       />
-      <SettingsModal
-        visible={settingsVisible}
-        onClose={() => setSettingsVisible(false)}
-      />
-    </View>
+      {dishModal}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  mainContainer: {
-    flex: 1,
-    paddingTop: 50,
-    backgroundColor: '#f0f8ff',
-  },
-  container: {
-    paddingVertical: 12,
-    paddingHorizontal: 28,
-    borderBottomWidth: 1,
-    borderBottomColor: '#ccc', 
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 24,
+  profile: {
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
     paddingVertical: 8,
+    marginBottom: 16,
   },
-  filtersButton: {
-    position: 'absolute',
-    right: 20,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  cardsContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
+  authButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surfaceAccent,
   },
 });

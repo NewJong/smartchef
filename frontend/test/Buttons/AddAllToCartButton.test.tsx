@@ -1,14 +1,13 @@
 import React from 'react';
 import { render, fireEvent, act, waitFor } from '@testing-library/react-native';
 import AddAllToCartButton from '@/components/Buttons/AddAllToCartButton';
-import { fetchData } from '@/constants/fetchData';
+import { fetchData } from '@/utils/fetchData';
 
-jest.mock('@/constants/fetchData', () => ({
+jest.mock('@/utils/fetchData', () => ({
   fetchData: jest.fn(),
 }));
 
 describe('AddAllToCartButton Component', () => {
-  const userId = 2;
   const ingredients = [
     { id: 1, name: 'Ingredient1', image: 'a', quantity: 2 },
     { id: 2, name: 'Ingredient2', image: 'a', quantity: 1 },
@@ -27,7 +26,7 @@ describe('AddAllToCartButton Component', () => {
 
   it('renders initial button text', () => {
     const { getByText } = render(
-      <AddAllToCartButton userId={userId} ingredients={ingredients} />,
+      <AddAllToCartButton ingredients={ingredients} />,
     );
     expect(getByText('Add All to Cart')).toBeTruthy();
   });
@@ -35,7 +34,7 @@ describe('AddAllToCartButton Component', () => {
   it('calls fetchData for each ingredient and resets text on success', async () => {
     (fetchData as jest.Mock).mockResolvedValue(true);
     const { getByText } = render(
-      <AddAllToCartButton userId={userId} ingredients={ingredients} />,
+      <AddAllToCartButton ingredients={ingredients} />,
     );
     const buttonText = getByText('Add All to Cart');
     const button = buttonText.parent!;
@@ -53,14 +52,13 @@ describe('AddAllToCartButton Component', () => {
         'cart/add-ingredients',
         'POST',
         {
-          user_id: userId,
           ingredient_id: ingredient.id,
           quantity: ingredient.quantity,
         },
       );
     });
 
-    act(() => jest.advanceTimersByTime(500));
+    act(() => jest.advanceTimersByTime(1500));
     await waitFor(() => expect(getByText('Add All to Cart')).toBeTruthy());
   });
 
@@ -70,7 +68,7 @@ describe('AddAllToCartButton Component', () => {
     const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
 
     const { getByText } = render(
-      <AddAllToCartButton userId={userId} ingredients={ingredients} />,
+      <AddAllToCartButton ingredients={ingredients} />,
     );
     const buttonText = getByText('Add All to Cart');
     const button = buttonText.parent!;
@@ -89,7 +87,7 @@ describe('AddAllToCartButton Component', () => {
       );
     });
 
-    act(() => jest.advanceTimersByTime(500));
+    act(() => jest.advanceTimersByTime(1500));
     await waitFor(() => expect(getByText('Add All to Cart')).toBeTruthy());
 
     consoleSpy.mockRestore();

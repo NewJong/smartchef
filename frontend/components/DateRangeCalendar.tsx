@@ -1,93 +1,71 @@
-import React, { useState } from 'react';
+import React, { useMemo } from 'react';
+import { StyleSheet } from 'react-native';
 import { Calendar } from 'react-native-calendars';
+import { colors, shadow } from '@/constants/theme';
 
-interface DateRange {
-  startDate: string | null;
-  endDate: string | null;
+export interface DateRange {
+  start: string;
+  end?: string;
 }
 
-interface DateRangeCalendarProps {
-  onChange: (range: DateRange, marked: { [key: string]: any }) => void;
+interface Props {
+  value: DateRange | null;
+  onChange: (range: DateRange) => void;
 }
 
-const DateRangeCalendar: React.FC<DateRangeCalendarProps> = ({ onChange }) => {
-  const [dateRange, setDateRange] = useState<DateRange>({
-    startDate: null,
-    endDate: null,
-  });
-  const [markedDates, setMarkedDates] = useState<{ [key: string]: any }>({});
+const getDays = (start: string, end: string) => {
+  const days: string[] = [];
+  const current = new Date(start);
+  while (current <= new Date(end)) {
+    days.push(current.toISOString().split('T')[0]);
+    current.setUTCDate(current.getUTCDate() + 1);
+  }
+  return days;
+};
 
-  const getDateRange = (start: string, end: string): string[] => {
-    const startDate = new Date(start);
-    const endDate = new Date(end);
-    const range: string[] = [];
-    let current = new Date(startDate);
-
-    while (current <= endDate) {
-      range.push(current.toISOString().split('T')[0]);
-      current.setDate(current.getDate() + 1);
-    }
-
-    return range;
-  };
-
-  const onDayPress = (day: { dateString: string }) => {
-    const { startDate, endDate } = dateRange;
-
-    if (!startDate || (startDate && endDate)) {
-      const newStart = day.dateString;
-      setDateRange({ startDate: newStart, endDate: null });
-      const newMarked = {
-        [newStart]: {
-          startingDay: true,
-          color: '#70B9BE',
-          textColor: 'white',
-        },
-      };
-      setMarkedDates(newMarked);
-      onChange({ startDate: newStart, endDate: null }, newMarked);
-    } else {
-      const range = getDateRange(startDate, day.dateString);
-      const newMarked: { [key: string]: any } = {};
-
-      range.forEach((date, index) => {
-        newMarked[date] = {
-          color: '#70B9BE',
+export default function DateRangeCalendar({ value, onChange }: Props) {
+  const markedDates = useMemo(() => {
+    if (!value) return {};
+    const days = getDays(value.start, value.end ?? value.start);
+    return Object.fromEntries(
+      days.map((day, index) => [
+        day,
+        {
+          color: colors.primary,
           textColor: 'white',
           startingDay: index === 0,
-          endingDay: index === range.length - 1,
-        };
-      });
+          endingDay: !!value.end && index === days.length - 1,
+        },
+      ]),
+    );
+  }, [value]);
 
-      setMarkedDates(newMarked);
-      setDateRange({ startDate, endDate: day.dateString });
-      onChange({ startDate, endDate: day.dateString }, newMarked);
-    }
+  const handleDayPress = (day: string) => {
+    if (!value || value.end) onChange({ start: day });
+    else if (day < value.start) onChange({ start: day, end: value.start });
+    else onChange({ start: value.start, end: day });
   };
 
   return (
     <Calendar
       markingType="period"
       markedDates={markedDates}
-      onDayPress={onDayPress}
-      theme={{
-        textDayFontSize: 16,
-        textMonthFontSize: 16,
-        textDayHeaderFontSize: 12,
-        arrowColor: '#0A2533',
-        todayTextColor: '#70B9BE',
-      }}
-      style={{
-        transform: [{ scale: 0.95 }],
-        backgroungColor: '#0A2533',
-        marginBottom: 12,
-        borderRadius: 20,
-        padding: 0,
-        height: 320,
-        weight: 200,
-      }}
+      onDayPress={({ dateString }: { dateString: string }) =>
+        handleDayPress(dateString)
+      }
+      theme={{ arrowColor: colors.text, todayTextColor: colors.primary }}
+      style={styles.calendar}
     />
   );
-};
+}
 
-export default DateRangeCalendar;
+const styles = StyleSheet.create({
+  calendar: {
+    width: '100%',
+    maxWidth: 420,
+    alignSelf: 'center',
+    paddingBottom: 8,
+    borderRadius: 16,
+    ...shadow,
+  },
+});

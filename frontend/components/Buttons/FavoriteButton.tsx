@@ -1,95 +1,39 @@
-import { useState } from 'react';
-import { TouchableOpacity, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { fetchData } from '@/constants/fetchData';
-type Props = {
-  dishId: number;
-  userId: number;
-  initiallyFavorite?: boolean;
-  buttonStyle?: 'primary' | 'secondary' | 'tertiary' | 'quaternary';
-};
+import React from 'react';
+import { StyleProp, StyleSheet, ViewStyle } from 'react-native';
+import IconButton from '@/components/ui/IconButton';
+import { colors } from '@/constants/theme';
+import { useAuth } from '@/hooks/useAuth';
+import { useFavorites } from '@/hooks/useFavorites';
+import { DishWithIngredients } from '@/interfaces/DishWithIngredients';
 
-const FavoriteButton: React.FC<Props> = ({
-  dishId,
-  userId,
-  initiallyFavorite = false,
-  buttonStyle = 'primary',
-}) => {
-  const [isFavorite, setIsFavorite] = useState(initiallyFavorite);
+interface Props {
+  item: DishWithIngredients;
+  style?: StyleProp<ViewStyle>;
+}
 
-  const toggleFavorite = async () => {
-    const url = isFavorite ? 'favorites-dishes/delete' : 'favorites-dishes/add';
-    const method = isFavorite ? 'DELETE' : 'POST';
-    const success = await fetchData(url, method, {
-      dish_id: dishId,
-      user_id: userId,
-    });
-    if (success) setIsFavorite(!isFavorite);
-  };
+export default function FavoriteButton({ item, style }: Props) {
+  const { user } = useAuth();
+  const { isFavorite, toggleFavorite } = useFavorites();
+  if (!user) return null;
 
-  const buttonStyleVariant = styles[buttonStyle] || styles.primary;
-  const iconSize =
-    buttonStyle === 'primary'
-      ? 20
-      : buttonStyle === 'secondary'
-        ? 24
-        : buttonStyle === 'tertiary'
-          ? 16
-          : buttonStyle === 'quaternary'
-            ? 24
-            : 20;
+  const favorite = isFavorite(item.dish.id);
   return (
-    <TouchableOpacity
-      onPress={toggleFavorite}
-      style={[styles.favoriteButton, buttonStyleVariant]}
-    >
-      <Ionicons
-        name={isFavorite ? 'heart' : 'heart-outline'}
-        size={iconSize}
-        color={isFavorite ? '#70B9BE' : '#70B9BE'}
-      />
-    </TouchableOpacity>
+    <IconButton
+      icon={favorite ? 'heart' : 'heart-outline'}
+      label={favorite ? 'Remove from favorites' : 'Add to favorites'}
+      size={20}
+      color={colors.primary}
+      onPress={() => toggleFavorite(item)}
+      style={[styles.button, style]}
+    />
   );
-};
-
-export default FavoriteButton;
+}
 
 const styles = StyleSheet.create({
-  favoriteButton: {
-    position: 'absolute',
-    backgroundColor: 'white',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primary: {
-    top: 20,
-    right: 20,
-    padding: 4,
-    width: 32,
-    height: 32,
-    borderRadius: 12,
-  },
-  secondary: {
-    top: 20,
-    right: 20,
-    padding: 8,
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-  },
-  tertiary: {
-    top: 36,
-    right: 20,
-    backgroundColor: '#0A2533',
-    width: 32,
-    height: 32,
-    borderRadius: 12,
-  },
-  quaternary: {
-    top: 24,
-    right: 24,
+  button: {
     width: 36,
     height: 36,
-    borderRadius: 10,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
   },
 });

@@ -1,65 +1,32 @@
-import React, { useState } from 'react';
-import { TouchableOpacity, Text, StyleSheet } from 'react-native';
-import { fetchData } from '@/constants/fetchData'; 
-import { AddAllToCartButtonProps } from '@/interfaces/allInterfaces';
+import React from 'react';
+import Button from '@/components/ui/Button';
+import { colors } from '@/constants/theme';
+import { useAsyncAction } from '@/hooks/useAsyncAction';
+import { Ingredient } from '@/interfaces/Ingredient';
+import { fetchData } from '@/utils/fetchData';
 
-const AddAllToCartButton: React.FC<AddAllToCartButtonProps> = ({ userId, ingredients }) => {
-    const [buttonColor, setButtonColor] = useState("#70B9BE"); 
-    const [isProcessing, setIsProcessing] = useState(false); 
-  
-    const handleAddAllToCart = async () => {
-      setIsProcessing(true);
-      setButtonColor("#4CAF50"); 
-  
-      try {
-        for (const ingredient of ingredients) {
-          const body = {
-            user_id: userId,
-            ingredient_id: ingredient.id,
-            quantity: ingredient.quantity || 1,
-          };
-          const response = await fetchData("cart/add-ingredients", "POST", body);
-        }
-  
-        setTimeout(() => {
-          setButtonColor("#70B9BE"); 
-          setIsProcessing(false);
-        }, 500); 
-      } catch (error) {
-        console.error('Error adding ingredients to cart:', error);
-        setButtonColor("#F44336"); 
-        setTimeout(() => {
-          setButtonColor("#70B9BE");
-          setIsProcessing(false);
-        }, 500);
-      }
-    };
-  
-    return (
-      <TouchableOpacity
-        style={[styles.buttonCart, { backgroundColor: buttonColor }]} 
-        onPress={handleAddAllToCart}
-        disabled={isProcessing} 
-      >
-        <Text style={styles.buttonText}>{isProcessing ? 'Adding...' : 'Add All to Cart'}</Text>
-      </TouchableOpacity>
-    );
-  };
+const VIEW = {
+  idle: { title: 'Add All to Cart', color: colors.primary },
+  pending: { title: 'Adding...', color: colors.primary },
+  done: { title: 'Added ✓', color: colors.success },
+  failed: { title: 'Could not add', color: colors.danger },
+};
 
-const styles = StyleSheet.create({
-    buttonCart: {
-        marginTop: 12,
-        marginBottom: 24,
-        paddingVertical: 16,
-        backgroundColor: "#70B9BE",
-        borderRadius: 16,
-    },
-    buttonText: {
-        fontSize: 18,
-        color: "#FFFFFF",
-        fontWeight: "bold",
-        textAlign: "center",
-    },
-});
+interface Props {
+  ingredients: Ingredient[];
+}
 
-export default AddAllToCartButton;
+export default function AddAllToCartButton({ ingredients }: Props) {
+  const { status, run } = useAsyncAction(async () => {
+    for (const { id, quantity } of ingredients) {
+      await fetchData('cart/add-ingredients', 'POST', {
+        ingredient_id: id,
+        quantity: Math.ceil(quantity) || 1,
+      });
+    }
+  }, 'Error adding ingredients to cart:');
+
+  return (
+    <Button {...VIEW[status]} onPress={run} disabled={status !== 'idle'} />
+  );
+}

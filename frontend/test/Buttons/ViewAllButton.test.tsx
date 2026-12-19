@@ -1,6 +1,6 @@
 import { render, fireEvent } from '@testing-library/react-native';
 import ViewAllButton from '@/components/Buttons/ViewAllButton';
-import { SortOption } from '@/interfaces/allInterfaces';
+import { SortOption } from '@/utils/sortDishes';
 
 jest.mock('@/components/Modals/ViewAllModal', () => {
   const React = require('react');
