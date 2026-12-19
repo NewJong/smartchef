@@ -1,26 +1,45 @@
-import { ViewStyle } from 'react-native';
+import { TextStyle, ViewStyle } from 'react-native';
 
 export const colors = {
-  background: '#f0f8ff',
+  background: '#f3f7f6',
   surface: '#ffffff',
-  surfaceMuted: '#e6ebf2',
-  surfaceAccent: '#e0f0f5',
-  primary: '#70b9be',
+  tint: '#dfebe9',
+  divider: '#d5e0de',
   text: '#0a2533',
-  textMuted: '#748189',
-  textBody: '#4a5a63',
-  border: '#cccccc',
-  divider: '#eef1f3',
-  selected: '#cce0f7',
-  success: '#4caf50',
-  danger: '#e53935',
-  dangerSoft: '#ffe0e0',
+  textMuted: '#55676f',
+  primary: '#0e6f75',
+  yolk: '#f7b733',
+  danger: '#b3382a',
+  onPhoto: '#ffffff',
+  scrim: 'rgba(10,37,51,0.55)',
 };
 
-export const shadow: ViewStyle = {
-  shadowColor: '#000',
-  shadowOpacity: 0.15,
-  shadowOffset: { width: 0, height: 1 },
-  shadowRadius: 6,
-  elevation: 4,
+export const radius = {
+  control: 14,
+  photo: 18,
+  sheet: 28,
+  pill: 999,
+};
+
+export const fonts = {
+  display: 'YanoneKaffeesatz-Bold',
+  body: 'Onest-Regular',
+  strong: 'Onest-SemiBold',
+};
+
+export const typography = {
+  display: { fontFamily: fonts.display, fontSize: 46, lineHeight: 46 },
+  title: { fontFamily: fonts.display, fontSize: 34, lineHeight: 36 },
+  heading: { fontFamily: fonts.display, fontSize: 28, lineHeight: 30 },
+  body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 24 },
+  label: { fontFamily: fonts.strong, fontSize: 16, lineHeight: 21 },
+  small: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20 },
+} satisfies Record<string, TextStyle>;
+
+export const floating: ViewStyle = {
+  shadowColor: colors.text,
+  shadowOpacity: 0.18,
+  shadowOffset: { width: 0, height: 8 },
+  shadowRadius: 24,
+  elevation: 8,
 };

@@ -1,29 +1,40 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { IconName } from '@/components/ui/IconButton';
-import { colors } from '@/constants/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import TabIcon from '@/components/TabIcon';
+import { colors, fonts } from '@/constants/theme';
+import { useCart } from '@/hooks/useCart';
 import { useResponsive } from '@/hooks/useResponsive';
 
-const TABS: { name: string; title: string; icon: IconName }[] = [
+const TABS = [
   { name: 'index', title: 'Home', icon: 'home' },
   { name: 'search', title: 'Search', icon: 'search' },
+  { name: 'cart', title: 'Cart', icon: 'cart' },
   { name: 'account', title: 'Account', icon: 'person' },
-];
+] as const;
+
+const PHONE_BAR_HEIGHT = 60;
 
 export default function TabLayout() {
   const { isPhone } = useResponsive();
+  const { bottom } = useSafeAreaInsets();
+  const { items } = useCart();
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarShowLabel: !isPhone,
         tabBarLabelPosition: 'below-icon',
         tabBarPosition: isPhone ? 'bottom' : 'left',
         tabBarVariant: isPhone ? 'uikit' : 'material',
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
+        tabBarLabelStyle: { fontFamily: fonts.strong, fontSize: 12 },
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderColor: colors.divider,
+          ...(isPhone && { height: PHONE_BAR_HEIGHT + bottom, paddingTop: 4 }),
+        },
       }}
     >
       {TABS.map(({ name, title, icon }) => (
@@ -32,8 +43,13 @@ export default function TabLayout() {
           name={name}
           options={{
             title,
-            tabBarIcon: ({ color }) => (
-              <Ionicons name={icon} size={28} color={color} />
+            tabBarIcon: ({ focused, color }) => (
+              <TabIcon
+                icon={icon}
+                focused={focused}
+                color={color}
+                badge={name === 'cart' ? items.length : undefined}
+              />
             ),
           }}
         />

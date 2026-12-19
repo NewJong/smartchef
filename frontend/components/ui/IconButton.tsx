@@ -1,11 +1,7 @@
 import React, { ComponentProps } from 'react';
-import {
-  StyleProp,
-  StyleSheet,
-  TouchableOpacity,
-  ViewStyle,
-} from 'react-native';
+import { StyleProp, StyleSheet, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Tappable from '@/components/ui/Tappable';
 import { colors } from '@/constants/theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -30,23 +26,21 @@ export default function IconButton({
   style,
 }: Props) {
   return (
-    <TouchableOpacity
-      accessibilityRole="button"
+    <Tappable
       accessibilityLabel={label}
-      hitSlop={8}
       disabled={disabled}
       onPress={onPress}
       style={[styles.button, disabled && styles.disabled, style]}
     >
       <Ionicons name={icon} size={size} color={color} />
-    </TouchableOpacity>
+    </Tappable>
   );
 }
 
 const styles = StyleSheet.create({
   button: {
-    minWidth: 32,
-    minHeight: 32,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -1,38 +1,24 @@
 import React, { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import { Calendar } from 'react-native-calendars';
-import { colors, shadow } from '@/constants/theme';
-
-export interface DateRange {
-  start: string;
-  end?: string;
-}
+import { colors, fonts, radius } from '@/constants/theme';
+import { DateRange, listDays } from '@/utils/statistics';
 
 interface Props {
   value: DateRange | null;
   onChange: (range: DateRange) => void;
 }
 
-const getDays = (start: string, end: string) => {
-  const days: string[] = [];
-  const current = new Date(start);
-  while (current <= new Date(end)) {
-    days.push(current.toISOString().split('T')[0]);
-    current.setUTCDate(current.getUTCDate() + 1);
-  }
-  return days;
-};
-
 export default function DateRangeCalendar({ value, onChange }: Props) {
   const markedDates = useMemo(() => {
     if (!value) return {};
-    const days = getDays(value.start, value.end ?? value.start);
+    const days = listDays(value.start, value.end ?? value.start);
     return Object.fromEntries(
       days.map((day, index) => [
         day,
         {
           color: colors.primary,
-          textColor: 'white',
+          textColor: colors.surface,
           startingDay: index === 0,
           endingDay: !!value.end && index === days.length - 1,
         },
@@ -48,12 +34,22 @@ export default function DateRangeCalendar({ value, onChange }: Props) {
 
   return (
     <Calendar
+      firstDay={1}
       markingType="period"
       markedDates={markedDates}
       onDayPress={({ dateString }: { dateString: string }) =>
         handleDayPress(dateString)
       }
-      theme={{ arrowColor: colors.text, todayTextColor: colors.primary }}
+      theme={{
+        calendarBackground: colors.surface,
+        arrowColor: colors.text,
+        monthTextColor: colors.text,
+        dayTextColor: colors.text,
+        todayTextColor: colors.primary,
+        textMonthFontFamily: fonts.strong,
+        textDayFontFamily: fonts.body,
+        textDayHeaderFontFamily: fonts.body,
+      }}
       style={styles.calendar}
     />
   );
@@ -63,9 +59,8 @@ const styles = StyleSheet.create({
   calendar: {
     width: '100%',
     maxWidth: 420,
-    alignSelf: 'center',
     paddingBottom: 8,
-    borderRadius: 16,
-    ...shadow,
+    borderRadius: radius.photo,
+    overflow: 'hidden',
   },
 });

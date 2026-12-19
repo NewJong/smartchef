@@ -1,41 +1,61 @@
-import React from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { colors } from '@/constants/theme';
+import React, { useCallback, useEffect, useRef } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { ThemedText } from '@/components/ThemedText';
+import Tappable from '@/components/ui/Tappable';
+import { colors, radius } from '@/constants/theme';
 import { useResponsive } from '@/hooks/useResponsive';
+import { Category } from '@/utils/dishes';
+import { motion } from '@/utils/motion';
+
+const ALL = 'all';
 
 interface Props {
-  categories: string[];
-  selectedCategory: string;
-  setSelectedCategory: (category: string) => void;
+  categories: Category[];
+  selected?: string;
+  onSelect: (category?: string) => void;
 }
 
 export default function CategorySelectorButtons({
   categories,
-  selectedCategory,
-  setSelectedCategory,
+  selected,
+  onSelect,
 }: Props) {
   const { isPhone, gutter } = useResponsive();
+  const scroll = useRef<ScrollView>(null);
+  const positions = useRef<Record<string, number>>({});
 
-  const buttons = categories.map(category => {
-    const selected = category === selectedCategory;
-    return (
-      <TouchableOpacity
-        key={category}
-        style={[styles.button, selected && styles.selectedButton]}
-        onPress={() => setSelectedCategory(category)}
-      >
-        <Text style={[styles.text, selected && styles.selectedText]}>
-          {category}
-        </Text>
-      </TouchableOpacity>
-    );
-  });
+  const showSelected = useCallback(() => {
+    const x = positions.current[selected ?? ALL] ?? 0;
+    scroll.current?.scrollTo({ x: x - gutter, animated: !motion.reduced });
+  }, [selected, gutter]);
+
+  useEffect(showSelected, [showSelected]);
+
+  const buttons = [{ key: undefined, label: 'All' }, ...categories].map(
+    ({ key, label }) => {
+      const active = key === selected;
+      return (
+        <Tappable
+          key={label}
+          onLayout={({ nativeEvent }) => {
+            positions.current[key ?? ALL] = nativeEvent.layout.x;
+            if (active) showSelected();
+          }}
+          accessibilityRole="radio"
+          aria-checked={active}
+          style={[styles.button, active && styles.activeButton]}
+          onPress={() => onSelect(key)}
+        >
+          <ThemedText
+            type="label"
+            color={active ? colors.surface : colors.text}
+          >
+            {label}
+          </ThemedText>
+        </Tappable>
+      );
+    },
+  );
 
   if (!isPhone) {
     return <View style={[styles.buttons, styles.wrapped]}>{buttons}</View>;
@@ -43,6 +63,7 @@ export default function CategorySelectorButtons({
 
   return (
     <ScrollView
+      ref={scroll}
       horizontal
       showsHorizontalScrollIndicator={false}
       style={[styles.scroll, { marginHorizontal: -gutter }]}
@@ -59,26 +80,19 @@ const styles = StyleSheet.create({
   },
   buttons: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
   },
   wrapped: {
     flexWrap: 'wrap',
   },
   button: {
-    paddingVertical: 10,
-    paddingHorizontal: 18,
-    borderRadius: 40,
-    backgroundColor: colors.surface,
+    minHeight: 40,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    borderRadius: radius.pill,
+    backgroundColor: colors.tint,
   },
-  selectedButton: {
-    backgroundColor: colors.primary,
-  },
-  text: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: colors.text,
-  },
-  selectedText: {
-    color: 'white',
+  activeButton: {
+    backgroundColor: colors.text,
   },
 });

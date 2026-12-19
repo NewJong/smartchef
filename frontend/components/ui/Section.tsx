@@ -15,7 +15,11 @@ export default function Section({
   return (
     <View style={styles.section}>
       <View style={styles.header}>
-        <ThemedText type="title" style={styles.title}>
+        <ThemedText
+          type="title"
+          accessibilityRole="header"
+          style={styles.title}
+        >
           {title}
         </ThemedText>
         {action}
@@ -27,13 +31,13 @@ export default function Section({
 
 const styles = StyleSheet.create({
   section: {
-    marginBottom: 28,
+    gap: 14,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
+    gap: 12,
   },
   title: {
     flexShrink: 1,

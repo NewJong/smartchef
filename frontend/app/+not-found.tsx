@@ -1,31 +1,23 @@
-import { Link, Stack } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
-
-import { ThemedText } from '@/components/ThemedText';
+import React from 'react';
+import { useRouter } from 'expo-router';
+import Button from '@/components/ui/Button';
+import Content from '@/components/ui/Content';
+import EmptyState from '@/components/ui/EmptyState';
+import Screen from '@/components/ui/Screen';
 
 export default function NotFoundScreen() {
+  const router = useRouter();
+
   return (
-    <>
-      <Stack.Screen options={{ title: 'Oops!' }} />
-      <View style={styles.container}>
-        <ThemedText type="title">This screen doesn't exist.</ThemedText>
-        <Link href="/" style={styles.link}>
-          <ThemedText type="link">Go to home screen!</ThemedText>
-        </Link>
-      </View>
-    </>
+    <Screen>
+      <Content>
+        <EmptyState
+          title="This page is off the menu"
+          hint="The link is broken or the page has moved."
+        >
+          <Button title="Go to home" onPress={() => router.replace('/')} />
+        </EmptyState>
+      </Content>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  link: {
-    marginTop: 15,
-    paddingVertical: 15,
-  },
-});

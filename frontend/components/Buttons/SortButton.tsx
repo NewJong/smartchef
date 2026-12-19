@@ -1,28 +1,17 @@
 import React, { useRef, useState } from 'react';
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import IconButton from '@/components/ui/IconButton';
-import { colors, shadow } from '@/constants/theme';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { ThemedText } from '@/components/ThemedText';
+import Appear from '@/components/ui/Appear';
+import Tappable from '@/components/ui/Tappable';
+import { colors, floating, radius } from '@/constants/theme';
 import { useResponsive } from '@/hooks/useResponsive';
-import { SortOption } from '@/utils/sortDishes';
+import { SORT_LABELS, SortOption } from '@/utils/sortDishes';
 
-const MENU_WIDTH = 180;
+const MENU_WIDTH = 220;
 const SCREEN_MARGIN = 12;
 
-const OPTIONS: { label: string; value: SortOption }[] = [
-  { label: 'Calories ↓', value: 'calories_desc' },
-  { label: 'Calories ↑', value: 'calories_asc' },
-  { label: 'Cooking time ↓', value: 'time_desc' },
-  { label: 'Cooking time ↑', value: 'time_asc' },
-  { label: 'New dishes', value: 'created_desc' },
-  { label: 'Old dishes', value: 'created_asc' },
-];
+const OPTIONS = Object.keys(SORT_LABELS) as SortOption[];
 
 interface Props {
   value: SortOption;
@@ -45,49 +34,73 @@ export default function SortButton({ value, onChange }: Props) {
 
   return (
     <View ref={anchor} collapsable={false}>
-      <IconButton icon="filter-sharp" label="Sort dishes" onPress={open} />
+      <Tappable
+        accessibilityLabel={`Sort dishes, now ${SORT_LABELS[value]}`}
+        onPress={open}
+        style={styles.trigger}
+      >
+        <ThemedText type="label" color={colors.primary}>
+          {SORT_LABELS[value]}
+        </ThemedText>
+        <Ionicons name="chevron-down" size={16} color={colors.primary} />
+      </Tappable>
       <Modal visible={!!position} transparent onRequestClose={close}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={close} />
-        <View style={[styles.menu, position]}>
+        <Pressable
+          accessibilityLabel="Close sort menu"
+          style={StyleSheet.absoluteFill}
+          onPress={close}
+        />
+        <Appear
+          offset={-8}
+          duration={180}
+          style={[styles.menu, floating, position]}
+        >
           {OPTIONS.map(option => (
-            <TouchableOpacity
-              key={option.value}
-              style={[
-                styles.option,
-                option.value === value && styles.selectedOption,
-              ]}
+            <Tappable
+              key={option}
+              accessibilityRole="radio"
+              aria-checked={option === value}
+              style={styles.option}
               onPress={() => {
-                onChange(option.value);
+                onChange(option);
                 close();
               }}
             >
-              <Text style={styles.label}>{option.label}</Text>
-            </TouchableOpacity>
+              <ThemedText style={styles.label}>
+                {SORT_LABELS[option]}
+              </ThemedText>
+              {option === value && (
+                <Ionicons name="checkmark" size={20} color={colors.primary} />
+              )}
+            </Tappable>
           ))}
-        </View>
+        </Appear>
       </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  trigger: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
   menu: {
     position: 'absolute',
     width: MENU_WIDTH,
     paddingVertical: 8,
-    borderRadius: 12,
+    borderRadius: radius.photo,
     backgroundColor: colors.surface,
-    ...shadow,
   },
   option: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  selectedOption: {
-    backgroundColor: colors.selected,
   },
   label: {
-    fontSize: 16,
-    color: colors.text,
+    flex: 1,
   },
 });

@@ -1,17 +1,28 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/ThemedText';
+import Appear from '@/components/ui/Appear';
 import Button from '@/components/ui/Button';
+import Section from '@/components/ui/Section';
+import Skeleton from '@/components/ui/Skeleton';
 import StatusMessage from '@/components/ui/StatusMessage';
-import { colors } from '@/constants/theme';
+import TextField from '@/components/ui/TextField';
+import { colors, radius } from '@/constants/theme';
 import { generateRecipe } from '@/utils/generateRecipe';
+
+const LINE_WIDTHS = ['60%', '100%', '94%', '98%', '72%'] as const;
 
 interface Props {
   ingredients: string[];
+  hint: string;
   onGenerated: () => void;
 }
 
-export default function RecipeGenerator({ ingredients, onGenerated }: Props) {
+export default function RecipeGenerator({
+  ingredients,
+  hint,
+  onGenerated,
+}: Props) {
   const [request, setRequest] = useState('');
   const [recipe, setRecipe] = useState('');
   const [failed, setFailed] = useState(false);
@@ -33,56 +44,47 @@ export default function RecipeGenerator({ ingredients, onGenerated }: Props) {
   };
 
   return (
-    <View style={styles.container}>
-      <ThemedText type="subtitle" style={styles.heading}>
-        Ask the Chatbot
-      </ThemedText>
-      <TextInput
-        style={styles.input}
-        value={request}
-        onChangeText={setRequest}
-        onSubmitEditing={handleGenerate}
-        editable={!loading}
-        placeholder="For example: Prepare dinner from my ingredients"
-        placeholderTextColor={colors.textMuted}
-      />
-      <Button
-        title="Send Request"
-        color={colors.text}
-        onPress={handleGenerate}
-        disabled={loading}
-      />
-      {loading && <StatusMessage loading />}
-      {failed && (
-        <StatusMessage text="Could not generate the recipe. Please try again." />
-      )}
-      {!loading && recipe !== '' && <Text style={styles.recipe}>{recipe}</Text>}
+    <View style={styles.panel}>
+      <Section title="Invent a recipe">
+        <ThemedText color={colors.textMuted}>{hint}</ThemedText>
+        <TextField
+          value={request}
+          onChangeText={setRequest}
+          onSubmitEditing={handleGenerate}
+          editable={!loading}
+          placeholder="Any wishes? Spicy, for two…"
+        />
+        <Button
+          title={loading ? 'Writing the recipe' : 'Write me a recipe'}
+          icon="sparkles-outline"
+          onPress={handleGenerate}
+          disabled={loading}
+        />
+        {failed && (
+          <StatusMessage text="Could not write the recipe. Check the connection and try again." />
+        )}
+        {loading &&
+          LINE_WIDTHS.map(width => (
+            <Skeleton key={width} style={[styles.line, { width }]} />
+          ))}
+        {!loading && recipe !== '' && (
+          <Appear>
+            <ThemedText selectable>{recipe}</ThemedText>
+          </Appear>
+        )}
+      </Section>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    width: '100%',
-    maxWidth: 720,
-    alignSelf: 'center',
-    gap: 16,
-    marginTop: 16,
+  panel: {
+    padding: 20,
+    borderRadius: radius.photo,
+    backgroundColor: colors.tint,
   },
-  heading: {
-    textAlign: 'center',
-  },
-  input: {
-    padding: 12,
-    fontSize: 16,
-    borderWidth: 1,
-    borderRadius: 8,
-    borderColor: colors.text,
-    color: colors.text,
-  },
-  recipe: {
-    fontSize: 16,
-    lineHeight: 24,
-    color: colors.textBody,
+  line: {
+    height: 16,
+    backgroundColor: colors.divider,
   },
 });

@@ -1,37 +1,17 @@
-import { StyleSheet, Text, TextProps } from 'react-native';
-import { colors } from '@/constants/theme';
+import React from 'react';
+import { Text, TextProps } from 'react-native';
+import { colors, typography } from '@/constants/theme';
 
 type Props = TextProps & {
-  type?: 'body' | 'title' | 'subtitle' | 'link' | 'action';
+  type?: keyof typeof typography;
+  color?: string;
 };
 
-export function ThemedText({ type = 'body', style, ...rest }: Props) {
-  return <Text style={[styles[type], style]} {...rest} />;
+export function ThemedText({
+  type = 'body',
+  color = colors.text,
+  style,
+  ...rest
+}: Props) {
+  return <Text style={[typography[type], { color }, style]} {...rest} />;
 }
-
-const styles = StyleSheet.create({
-  body: {
-    fontSize: 18,
-    color: colors.text,
-  },
-  title: {
-    fontSize: 24,
-    lineHeight: 32,
-    fontWeight: 'bold',
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: colors.text,
-  },
-  link: {
-    fontSize: 16,
-    lineHeight: 30,
-    color: colors.text,
-  },
-  action: {
-    fontSize: 16,
-    color: colors.primary,
-  },
-});

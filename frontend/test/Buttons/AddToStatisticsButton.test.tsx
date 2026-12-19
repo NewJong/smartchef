@@ -18,7 +18,7 @@ describe('AddToStatisticsButton Component', () => {
     (fetchData as jest.Mock).mockResolvedValue(true);
 
     const { getByText } = render(<AddToStatisticsButton dishId={dishId} />);
-    const button = getByText('Add to Statistics');
+    const button = getByText('I cooked this');
 
     fireEvent.press(button);
 
@@ -35,7 +35,7 @@ describe('AddToStatisticsButton Component', () => {
     const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
 
     const { getByText } = render(<AddToStatisticsButton dishId={dishId} />);
-    const button = getByText('Add to Statistics');
+    const button = getByText('I cooked this');
 
     fireEvent.press(button);
 

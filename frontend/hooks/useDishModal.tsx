@@ -4,14 +4,27 @@ import { DishWithIngredients } from '@/interfaces/DishWithIngredients';
 
 export function useDishModal(onClosed?: () => void) {
   const [selected, setSelected] = useState<DishWithIngredients | null>(null);
+  const [visible, setVisible] = useState(false);
+
+  const openDish = (item: DishWithIngredients) => {
+    setSelected(item);
+    setVisible(true);
+  };
 
   const close = () => {
-    setSelected(null);
+    setVisible(false);
     onClosed?.();
   };
 
   return {
-    openDish: (item: DishWithIngredients) => setSelected(item),
-    dishModal: selected && <DishModal item={selected} onClose={close} />,
+    openDish,
+    dishModal: selected && (
+      <DishModal
+        key={selected.dish.id}
+        item={selected}
+        visible={visible}
+        onClose={close}
+      />
+    ),
   };
 }

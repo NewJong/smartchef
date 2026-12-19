@@ -1,34 +1,32 @@
 import React, { useState } from 'react';
 import {
   Image,
-  ImageBackground,
   KeyboardAvoidingView,
-  Modal,
   Platform,
-  ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
-  TextInputProps,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ThemedText } from '@/components/ThemedText';
+import Appear from '@/components/ui/Appear';
 import Button from '@/components/ui/Button';
 import SegmentedControl from '@/components/ui/SegmentedControl';
-import { colors } from '@/constants/theme';
+import Sheet from '@/components/ui/Sheet';
+import StatusMessage from '@/components/ui/StatusMessage';
+import Tappable from '@/components/ui/Tappable';
+import TextField from '@/components/ui/TextField';
+import { colors, radius } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
 import { ModalProps } from '@/interfaces/ModalProps';
 import { getErrorMessage } from '@/utils/fetchData';
 import { getImageUri } from '@/utils/getImageUri';
 import { pickImage } from '@/utils/pickImage';
 
-const MODES = ['Sign In', 'Sign Up'] as const;
+const MODES = ['Log in', 'Sign up'] as const;
 
 export default function AuthModal({ visible, onClose }: ModalProps) {
   const { signIn, signUp } = useAuth();
-  const [mode, setMode] = useState<(typeof MODES)[number]>('Sign In');
+  const [mode, setMode] = useState<(typeof MODES)[number]>('Log in');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -36,7 +34,7 @@ export default function AuthModal({ visible, onClose }: ModalProps) {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const isSignUp = mode === 'Sign Up';
+  const isSignUp = mode === 'Sign up';
   const complete = email && password && (!isSignUp || username);
 
   const handlePickImage = async () => {
@@ -62,139 +60,87 @@ export default function AuthModal({ visible, onClose }: ModalProps) {
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <ImageBackground
-        source={require('../../assets/images/bglogin.jpg')}
-        style={styles.flex}
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title={isSignUp ? 'Join the kitchen' : 'Welcome back'}
+    >
+      <KeyboardAvoidingView
+        style={styles.form}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <KeyboardAvoidingView
-          style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <ScrollView
-            contentContainerStyle={styles.scroll}
-            keyboardShouldPersistTaps="handled"
-          >
-            <View style={styles.form}>
-              <SegmentedControl
-                options={MODES}
-                value={mode}
-                onChange={setMode}
-              />
-              {isSignUp && (
-                <>
-                  <TouchableOpacity
-                    accessibilityLabel="Choose profile photo"
-                    style={styles.avatarPicker}
-                    onPress={handlePickImage}
-                  >
-                    {image ? (
-                      <Image
-                        source={{ uri: getImageUri(image) }}
-                        style={styles.avatar}
-                      />
-                    ) : (
-                      <Ionicons
-                        name="camera-outline"
-                        size={36}
-                        color={colors.primary}
-                      />
-                    )}
-                  </TouchableOpacity>
-                  <Field
-                    placeholder="Username"
-                    value={username}
-                    onChangeText={setUsername}
+        <SegmentedControl options={MODES} value={mode} onChange={setMode} />
+        {isSignUp && (
+          <Appear offset={-8} style={styles.form}>
+            <Tappable
+              accessibilityLabel="Choose profile photo"
+              style={styles.photoPicker}
+              onPress={handlePickImage}
+            >
+              <View style={styles.photo}>
+                {image ? (
+                  <Image
+                    source={{ uri: getImageUri(image) }}
+                    style={StyleSheet.absoluteFill}
                   />
-                </>
-              )}
-              <Field
-                placeholder="Email"
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoComplete="email"
-              />
-              <Field
-                placeholder="Password"
-                value={password}
-                onChangeText={setPassword}
-                onSubmitEditing={handleSubmit}
-                secureTextEntry
-              />
-              {error && <Text style={styles.error}>{error}</Text>}
-              <Button
-                title={mode}
-                onPress={handleSubmit}
-                disabled={!complete || submitting}
-              />
-              <TouchableOpacity onPress={onClose}>
-                <ThemedText style={styles.close}>Close</ThemedText>
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </ImageBackground>
-    </Modal>
-  );
-}
-
-function Field(props: TextInputProps) {
-  return (
-    <TextInput
-      autoCapitalize="none"
-      placeholderTextColor={colors.textMuted}
-      style={styles.input}
-      {...props}
-    />
+                ) : (
+                  <Ionicons name="camera-outline" size={24} />
+                )}
+              </View>
+              <ThemedText type="label" color={colors.primary}>
+                {image ? 'Change photo' : 'Add a photo'}
+              </ThemedText>
+            </Tappable>
+            <TextField
+              placeholder="Name"
+              value={username}
+              onChangeText={setUsername}
+            />
+          </Appear>
+        )}
+        <TextField
+          placeholder="Email"
+          value={email}
+          onChangeText={setEmail}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+        />
+        <TextField
+          placeholder="Password"
+          value={password}
+          onChangeText={setPassword}
+          onSubmitEditing={handleSubmit}
+          autoCapitalize="none"
+          secureTextEntry
+        />
+        {error && <StatusMessage text={error} />}
+        <Button
+          title={mode}
+          onPress={handleSubmit}
+          disabled={!complete || submitting}
+        />
+      </KeyboardAvoidingView>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  scroll: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: 20,
-  },
   form: {
-    width: '100%',
-    maxWidth: 380,
-    alignSelf: 'center',
-    gap: 14,
-    padding: 24,
-    borderRadius: 20,
-    backgroundColor: colors.background,
+    gap: 12,
   },
-  avatarPicker: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+  photoPicker: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  photo: {
+    width: 56,
+    height: 56,
+    borderRadius: radius.pill,
     overflow: 'hidden',
-    alignSelf: 'center',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceAccent,
-  },
-  avatar: {
-    width: '100%',
-    height: '100%',
-  },
-  input: {
-    padding: 10,
-    fontSize: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.primary,
-    color: colors.text,
-  },
-  error: {
-    textAlign: 'center',
-    color: colors.danger,
-  },
-  close: {
-    textAlign: 'center',
-    fontWeight: 'bold',
+    backgroundColor: colors.tint,
   },
 });

@@ -1,33 +1,23 @@
 import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { ThemedText } from '@/components/ThemedText';
 import { colors } from '@/constants/theme';
 
-interface Props {
-  loading?: boolean;
-  text?: string | null;
-}
-
-export default function StatusMessage({ loading, text }: Props) {
+export default function StatusMessage({ text }: { text: string }) {
   return (
-    <View style={styles.container}>
-      {loading ? (
-        <ActivityIndicator size="large" color={colors.primary} />
-      ) : (
-        <Text style={styles.text}>{text}</Text>
-      )}
-    </View>
+    <ThemedText
+      accessibilityRole="alert"
+      color={colors.danger}
+      style={styles.text}
+    >
+      {text}
+    </ThemedText>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    paddingVertical: 32,
-    alignItems: 'center',
-  },
   text: {
-    fontSize: 16,
-    lineHeight: 24,
+    paddingVertical: 12,
     textAlign: 'center',
-    color: colors.textMuted,
   },
 });

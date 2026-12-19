@@ -1,8 +1,12 @@
 import React from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { colors, shadow } from '@/constants/theme';
+import { StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { ThemedText } from '@/components/ThemedText';
+import Appear from '@/components/ui/Appear';
+import Photo from '@/components/ui/Photo';
+import Tappable from '@/components/ui/Tappable';
+import { colors, radius } from '@/constants/theme';
 import { Ingredient } from '@/interfaces/Ingredient';
-import { getImageUri } from '@/utils/getImageUri';
 
 interface Props {
   ingredient: Pick<Ingredient, 'name' | 'image'>;
@@ -16,22 +20,42 @@ export default function IngredientRow({
   onPress,
   children,
 }: React.PropsWithChildren<Props>) {
-  return (
-    <TouchableOpacity
-      activeOpacity={0.8}
-      disabled={!onPress}
-      onPress={onPress}
-      style={[styles.row, selected && styles.selected]}
-    >
-      <View style={styles.imageWrapper}>
-        <Image
-          source={{ uri: getImageUri(ingredient.image) }}
-          style={styles.image}
-        />
+  const content = (
+    <>
+      <View>
+        <Photo image={ingredient.image} style={styles.photo} />
+        {selected && (
+          <Appear offset={6} duration={180} style={styles.check}>
+            <Ionicons name="checkmark" size={14} color={colors.surface} />
+          </Appear>
+        )}
       </View>
-      <Text style={styles.name}>{ingredient.name}</Text>
+      <ThemedText
+        type={selected ? 'label' : 'body'}
+        color={selected ? colors.primary : colors.text}
+        style={styles.name}
+      >
+        {ingredient.name}
+      </ThemedText>
+    </>
+  );
+
+  return (
+    <View style={styles.row}>
+      {onPress ? (
+        <Tappable
+          accessibilityRole="checkbox"
+          aria-checked={selected}
+          onPress={onPress}
+          style={styles.main}
+        >
+          {content}
+        </Tappable>
+      ) : (
+        <View style={styles.main}>{content}</View>
+      )}
       {children}
-    </TouchableOpacity>
+    </View>
   );
 }
 
@@ -40,28 +64,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 14,
-    borderRadius: 16,
-    backgroundColor: colors.surface,
-    ...shadow,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
   },
-  selected: {
-    backgroundColor: colors.selected,
+  main: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
   },
-  imageWrapper: {
-    padding: 6,
-    borderRadius: 12,
-    backgroundColor: colors.surfaceMuted,
+  photo: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.control,
   },
-  image: {
-    width: 44,
-    height: 44,
-    borderRadius: 8,
+  check: {
+    position: 'absolute',
+    right: -6,
+    bottom: -6,
+    width: 22,
+    height: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+    backgroundColor: colors.primary,
   },
   name: {
     flex: 1,
-    fontSize: 17,
-    fontWeight: 'bold',
-    color: colors.text,
   },
 });

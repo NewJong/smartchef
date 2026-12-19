@@ -1,95 +1,56 @@
 import React from 'react';
-import { render, fireEvent, act, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import AddAllToCartButton from '@/components/Buttons/AddAllToCartButton';
-import { fetchData } from '@/utils/fetchData';
+import { useCart } from '@/hooks/useCart';
 
-jest.mock('@/utils/fetchData', () => ({
-  fetchData: jest.fn(),
-}));
+jest.mock('@/hooks/useCart', () => ({ useCart: jest.fn() }));
 
-describe('AddAllToCartButton Component', () => {
-  const ingredients = [
-    { id: 1, name: 'Ingredient1', image: 'a', quantity: 2 },
-    { id: 2, name: 'Ingredient2', image: 'a', quantity: 1 },
-    { id: 3, name: 'Ingredient3', image: 'a', quantity: 5 },
-  ];
+const ingredients = [
+  { id: 1, name: 'Tomato', image: 'a', quantity: 2 },
+  { id: 2, name: 'Egg', image: 'a', quantity: 1 },
+];
+
+describe('AddAllToCartButton', () => {
+  const addIngredients = jest.fn();
+
+  const press = async () => {
+    const view = render(<AddAllToCartButton ingredients={ingredients} />);
+    await act(async () => {
+      fireEvent.press(view.getByText('Add all to cart'));
+    });
+    return view;
+  };
 
   beforeEach(() => {
-    jest.useFakeTimers();
-    (fetchData as jest.Mock).mockClear();
+    jest.clearAllMocks();
+    (useCart as jest.Mock).mockReturnValue({ addIngredients });
   });
 
-  afterEach(() => {
-    jest.runOnlyPendingTimers();
-    jest.useRealTimers();
-  });
+  it('adds every ingredient and confirms it for a moment', async () => {
+    addIngredients.mockResolvedValue(undefined);
+    const { getByText } = await press();
 
-  it('renders initial button text', () => {
-    const { getByText } = render(
-      <AddAllToCartButton ingredients={ingredients} />,
-    );
-    expect(getByText('Add All to Cart')).toBeTruthy();
-  });
-
-  it('calls fetchData for each ingredient and resets text on success', async () => {
-    (fetchData as jest.Mock).mockResolvedValue(true);
-    const { getByText } = render(
-      <AddAllToCartButton ingredients={ingredients} />,
-    );
-    const buttonText = getByText('Add All to Cart');
-    const button = buttonText.parent!;
-    if (!button) {
-      throw new Error('Button parent is null');
-    }
-
-    await act(async () => {
-      fireEvent.press(button);
-    });
-    expect(fetchData).toHaveBeenCalledTimes(ingredients.length);
-    ingredients.forEach((ingredient, idx) => {
-      expect(fetchData).toHaveBeenNthCalledWith(
-        idx + 1,
-        'cart/add-ingredients',
-        'POST',
-        {
-          ingredient_id: ingredient.id,
-          quantity: ingredient.quantity,
-        },
-      );
-    });
+    expect(addIngredients).toHaveBeenCalledWith(ingredients);
+    expect(getByText('Added to cart')).toBeTruthy();
 
     act(() => jest.advanceTimersByTime(1500));
-    await waitFor(() => expect(getByText('Add All to Cart')).toBeTruthy());
+    expect(getByText('Add all to cart')).toBeTruthy();
   });
 
-  it('logs error and resets text on failure', async () => {
+  it('reports a failure and lets the user retry', async () => {
     const error = new Error('Failed');
-    (fetchData as jest.Mock).mockRejectedValue(error);
+    addIngredients.mockRejectedValue(error);
     const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
+    const { getByText } = await press();
 
-    const { getByText } = render(
-      <AddAllToCartButton ingredients={ingredients} />,
+    expect(getByText('Could not add')).toBeTruthy();
+    expect(consoleSpy).toHaveBeenCalledWith(
+      'Error adding ingredients to cart:',
+      error,
     );
-    const buttonText = getByText('Add All to Cart');
-    const button = buttonText.parent!;
-    if (!button) {
-      throw new Error('Button parent is null');
-    }
-
-    await act(async () => {
-      fireEvent.press(button);
-    });
-
-    await waitFor(() => {
-      expect(consoleSpy).toHaveBeenCalledWith(
-        'Error adding ingredients to cart:',
-        error,
-      );
-    });
 
     act(() => jest.advanceTimersByTime(1500));
-    await waitFor(() => expect(getByText('Add All to Cart')).toBeTruthy());
-
+    expect(getByText('Add all to cart')).toBeTruthy();
     consoleSpy.mockRestore();
   });
 });

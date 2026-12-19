@@ -1,104 +1,149 @@
 import React, { useMemo, useState } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import CategorySelectorButtons from '@/components/Buttons/CategorySelectorButtons';
-import DateRangeCalendar, { DateRange } from '@/components/DateRangeCalendar';
+import DateRangeCalendar from '@/components/DateRangeCalendar';
 import DishGrid from '@/components/dishes/DishGrid';
-import StatisticsChart from '@/components/StatisticsChart';
+import { CaloriesChart, MacrosChart } from '@/components/StatisticsChart';
+import { ThemedText } from '@/components/ThemedText';
+import Appear from '@/components/ui/Appear';
+import Button from '@/components/ui/Button';
 import Content from '@/components/ui/Content';
+import EmptyState from '@/components/ui/EmptyState';
 import IconButton from '@/components/ui/IconButton';
 import ScreenModal from '@/components/ui/ScreenModal';
+import Section from '@/components/ui/Section';
+import Skeleton from '@/components/ui/Skeleton';
 import StatusMessage from '@/components/ui/StatusMessage';
 import { colors } from '@/constants/theme';
-import { useAuth } from '@/hooks/useAuth';
-import { useCategoryFilter } from '@/hooks/useCategoryFilter';
 import { useDishModal } from '@/hooks/useDishModal';
+import { useResponsive } from '@/hooks/useResponsive';
 import { useStatistics } from '@/hooks/useStatistics';
 import { ModalProps } from '@/interfaces/ModalProps';
-
-const getEmptyText = (loggedIn: boolean, filtered: boolean) => {
-  if (!loggedIn) return 'Log in on the Account tab to track your dishes.';
-  if (filtered) return 'No dishes match the selected filters.';
-  return 'No dishes yet. Open a dish and tap "Add to Statistics".';
-};
+import { filterDishes, getCategories } from '@/utils/dishes';
+import { formatDay, formatMinutes, pluralize } from '@/utils/format';
+import { DateRange, filterByRange, getCaloriesByDay } from '@/utils/statistics';
 
 export default function StatisticsModal({ visible, onClose }: ModalProps) {
-  const { user } = useAuth();
+  const { isPhone } = useResponsive();
   const { entries, loading, error, reload, remove } = useStatistics(visible);
-  const { filtered, categoryProps } = useCategoryFilter(entries);
   const { openDish, dishModal } = useDishModal(reload);
-  const [dateRange, setDateRange] = useState<DateRange | null>(null);
+  const [category, setCategory] = useState<string>();
+  const [range, setRange] = useState<DateRange | null>(null);
   const [calendarVisible, setCalendarVisible] = useState(false);
 
-  const visibleEntries = useMemo(() => {
-    const { start, end } = dateRange ?? {};
-    if (!start || !end) return filtered;
-    return filtered.filter(({ created_at }) => {
-      const day = created_at.split('T')[0];
-      return day >= start && day <= end;
-    });
-  }, [filtered, dateRange]);
+  const visibleEntries = useMemo(
+    () => filterByRange(filterDishes(entries, { category }), range),
+    [entries, category, range],
+  );
+  const dishes = visibleEntries.map(({ dish }) => dish);
+  const minutes = dishes.reduce((sum, dish) => sum + dish.preparation_time, 0);
 
-  const handleRangeChange = (range: DateRange) => {
-    setDateRange(range);
-    if (range.end) setCalendarVisible(false);
+  const handleRangeChange = (next: DateRange) => {
+    setRange(next);
+    if (next.end) setCalendarVisible(false);
   };
 
-  const emptyText = getEmptyText(!!user, entries.length > 0);
+  const clearFilters = () => {
+    setRange(null);
+    setCategory(undefined);
+  };
+
+  const renderContent = () => {
+    if (entries.length === 0) {
+      if (loading) return <Skeleton style={styles.skeleton} />;
+      return (
+        !error && (
+          <EmptyState
+            title="Nothing cooked yet"
+            hint="Open a dish and press “I cooked this”. Its calories and nutrients will add up here."
+            suggestions="Cook one of these"
+          />
+        )
+      );
+    }
+    if (visibleEntries.length === 0) {
+      return (
+        <EmptyState
+          title="Nothing cooked in this period"
+          hint="Pick other dates or another category."
+        >
+          <Button title="Clear filters" onPress={clearFilters} />
+        </EmptyState>
+      );
+    }
+    return (
+      <>
+        <ThemedText type="title" color={colors.primary}>
+          You cooked {pluralize(dishes.length, 'dish', 'dishes')} in{' '}
+          {formatMinutes(minutes)}
+        </ThemedText>
+        <View style={[styles.charts, !isPhone && styles.sideBySide]}>
+          <View style={!isPhone && styles.chart}>
+            <Section title="Calories by day">
+              <CaloriesChart days={getCaloriesByDay(visibleEntries, range)} />
+            </Section>
+          </View>
+          <View style={!isPhone && styles.chart}>
+            <Section title="Protein, fat and carbs">
+              <MacrosChart dishes={dishes} />
+            </Section>
+          </View>
+        </View>
+        <Section title="What you cooked">
+          <ThemedText type="small" color={colors.textMuted}>
+            Hold a dish to remove it from the statistics.
+          </ThemedText>
+          <DishGrid
+            items={visibleEntries}
+            getKey={entry => entry.id}
+            onPress={openDish}
+            onLongPress={entry => remove(entry.id)}
+          />
+        </Section>
+      </>
+    );
+  };
 
   return (
     <ScreenModal
       visible={visible}
       onClose={onClose}
       title="Statistics"
-      left={
-        <IconButton
-          icon="calendar-outline"
-          label="Filter by date"
-          onPress={() => setCalendarVisible(prev => !prev)}
-        />
+      actions={
+        entries.length > 0 && (
+          <IconButton
+            icon="calendar-outline"
+            label="Filter by date"
+            onPress={() => setCalendarVisible(prev => !prev)}
+          />
+        )
       }
     >
       <ScrollView>
         <Content style={styles.content}>
-          {calendarVisible && (
-            <DateRangeCalendar value={dateRange} onChange={handleRangeChange} />
-          )}
-          <CategorySelectorButtons {...categoryProps} />
-          {dateRange?.end && (
-            <TouchableOpacity
-              style={styles.dateChip}
-              onPress={() => setDateRange(null)}
-            >
-              <Text style={styles.dateText}>
-                {dateRange.start} – {dateRange.end}
-              </Text>
-              <Ionicons name="close" size={14} color={colors.surface} />
-            </TouchableOpacity>
-          )}
           {error && <StatusMessage text={error} />}
-          {visibleEntries.length > 0 ? (
-            <>
-              <StatisticsChart
-                dishes={visibleEntries.map(({ dish }) => dish)}
-              />
-              <View style={styles.divider} />
-              <DishGrid
-                items={visibleEntries}
-                getKey={entry => entry.id}
-                onPress={openDish}
-                onLongPress={entry => remove(entry.id)}
-              />
-            </>
-          ) : (
-            !error && <StatusMessage loading={loading} text={emptyText} />
+          {calendarVisible && (
+            <Appear offset={-10}>
+              <DateRangeCalendar value={range} onChange={handleRangeChange} />
+            </Appear>
           )}
+          {entries.length > 0 && (
+            <CategorySelectorButtons
+              categories={getCategories(entries)}
+              selected={category}
+              onSelect={setCategory}
+            />
+          )}
+          {range?.end && (
+            <Button
+              title={`${formatDay(range.start)} – ${formatDay(range.end)}`}
+              variant="soft"
+              icon="close"
+              onPress={() => setRange(null)}
+              style={styles.range}
+            />
+          )}
+          {renderContent()}
         </Content>
       </ScrollView>
       {dishModal}
@@ -108,26 +153,23 @@ export default function StatisticsModal({ visible, onClose }: ModalProps) {
 
 const styles = StyleSheet.create({
   content: {
-    gap: 16,
+    gap: 24,
     paddingBottom: 32,
   },
-  dateChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  skeleton: {
+    height: 320,
+  },
+  range: {
     alignSelf: 'flex-start',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: colors.primary,
   },
-  dateText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.surface,
+  charts: {
+    gap: 32,
   },
-  divider: {
-    height: 1,
-    backgroundColor: colors.border,
+  sideBySide: {
+    flexDirection: 'row',
+    gap: 48,
+  },
+  chart: {
+    flex: 1,
   },
 });

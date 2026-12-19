@@ -1,48 +1,68 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity } from 'react-native';
-import { colors } from '@/constants/theme';
+import { StyleProp, StyleSheet, ViewStyle } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { ThemedText } from '@/components/ThemedText';
+import { IconName } from '@/components/ui/IconButton';
+import Tappable from '@/components/ui/Tappable';
+import { colors, radius } from '@/constants/theme';
+
+const VARIANTS = {
+  primary: { background: colors.primary, text: colors.surface },
+  soft: { background: colors.tint, text: colors.text },
+  light: { background: colors.surface, text: colors.text },
+  danger: { background: colors.danger, text: colors.surface },
+};
 
 interface Props {
   title: string;
   onPress: () => void;
+  variant?: keyof typeof VARIANTS;
+  icon?: IconName;
   disabled?: boolean;
-  color?: string;
+  dimmed?: boolean;
+  style?: StyleProp<ViewStyle>;
 }
 
 export default function Button({
   title,
   onPress,
+  variant = 'primary',
+  icon,
   disabled,
-  color = colors.primary,
+  dimmed = disabled,
+  style,
 }: Props) {
+  const { background, text } = VARIANTS[variant];
   return (
-    <TouchableOpacity
+    <Tappable
       style={[
         styles.button,
-        { backgroundColor: color },
-        disabled && styles.disabled,
+        { backgroundColor: background },
+        dimmed && styles.dimmed,
+        style,
       ]}
       onPress={onPress}
       disabled={disabled}
     >
-      <Text style={styles.title}>{title}</Text>
-    </TouchableOpacity>
+      {icon && <Ionicons name={icon} size={20} color={text} />}
+      <ThemedText type="label" color={text} numberOfLines={1}>
+        {title}
+      </ThemedText>
+    </Tappable>
   );
 }
 
 const styles = StyleSheet.create({
   button: {
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    borderRadius: 12,
+    minHeight: 50,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 20,
+    borderRadius: radius.control,
   },
-  disabled: {
-    opacity: 0.6,
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: colors.surface,
+  dimmed: {
+    opacity: 0.5,
   },
 });

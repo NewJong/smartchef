@@ -1,8 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { GRID_GAP } from '@/constants/layout';
 import { ResponsiveValue, useResponsive } from '@/hooks/useResponsive';
-
-const GAP = 16;
 
 interface Props {
   columns: ResponsiveValue<number>;
@@ -26,9 +25,9 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    margin: -GAP / 2,
+    margin: -GRID_GAP / 2,
   },
   cell: {
-    padding: GAP / 2,
+    padding: GRID_GAP / 2,
   },
 });

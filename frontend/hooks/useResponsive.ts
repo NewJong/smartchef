@@ -21,6 +21,7 @@ export function useResponsive() {
   return {
     width,
     isPhone: device === 'phone',
+    isDesktop: device === 'desktop',
     gutter: device === 'phone' ? 20 : 32,
     select: <T>(values: ResponsiveValue<T>) => values[device],
   };

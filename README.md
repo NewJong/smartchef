@@ -2,15 +2,47 @@
 
 A mobile cooking assistant: a catalog of dishes with ingredients, favorite recipes, a grocery cart, nutrition statistics and an AI recipe generator that cooks up something from what you already have.
 
+<p align="center">
+  <img src="docs/screenshots/home.jpg" width="24%" alt="Home screen with the dish of the moment and the cooking timer">
+  <img src="docs/screenshots/dish.jpg" width="24%" alt="Recipe with nutrients and ingredients">
+  <img src="docs/screenshots/cart.jpg" width="24%" alt="Cart with the AI recipe generator and the ingredients list">
+  <img src="docs/screenshots/statistics.jpg" width="24%" alt="Statistics with calories by day">
+</p>
+
 ## Features
 
-- **Dish catalog** — browse by category, search by name, see ingredients and nutrients of every dish
-- **Favorites** — save dishes to your profile
-- **Ingredient cart** — add products from dishes, change quantities
-- **AI recipes** — generate a recipe from the ingredients in your cart (Groq, Llama 3); replies in the language of your request
-- **Statistics** — track eaten dishes over a selected period, with charts
+- **AI recipes** — invent a recipe from the ingredients in your cart (Groq); replies in the language of your request
+- **Dish of the moment** — the home screen suggests a dish for the current meal, with another idea one tap away
+- **Cooking timer filter** — set the dial to 15, 30 or 45 minutes to see what fits
+- **Search** — live search by dish or ingredient, with category, time and sorting
+- **Favorites** — save dishes to your profile and get similar ones
+- **Ingredient cart** — add everything a dish needs, change quantities, see other dishes that use the same ingredients
+- **Statistics** — calories by day, protein, fat and carbs over a selected period
 - **Account** — sign up and log in (JWT), profile photo
-- **Responsive layout** — bottom tabs and carousels on phones, side navigation and grids on tablets and desktops
+- **Responsive layout** — bottom tabs on phones, side navigation and wider grids on tablets and desktops
+- **Motion** — animations answer user actions and switch off with the system reduce motion setting
+
+## Versions
+
+| Version | Written | What it is |
+|---|---|---|
+| [v1.0.0](https://github.com/NewJong/smartchef/tree/v1.0.0) | spring 2025 | The original app, written by hand |
+| [v2.0.0](https://github.com/NewJong/smartchef/tree/v2.0.0) | December 2026 | Current version: refactored backend, new design, responsive layout, animations |
+
+Every version is also on the [releases page](https://github.com/NewJong/smartchef/releases) with its source code as an archive.
+
+### What v1.0.0 looked like
+
+<p align="center">
+  <img src="docs/screenshots/v1-home.jpg" width="24%" alt="Home screen of the first version">
+  <img src="docs/screenshots/v1-search.jpg" width="24%" alt="Search screen of the first version">
+</p>
+
+### v2.0.0 on a desktop
+
+<p align="center">
+  <img src="docs/screenshots/desktop.jpg" width="80%" alt="Home screen on a desktop">
+</p>
 
 ## Tech stack
 
@@ -72,11 +104,13 @@ backend/
   models/ docs/         GORM models, generated Swagger
 frontend/
   app/                  screens (Expo Router)
-  components/ui/        layout blocks: Screen, Grid, Shelf, ScreenModal
-  components/dishes/    dish cards and grids
-  components/Modals/    dish, cart, statistics, settings, sign in
-  hooks/                data loading, auth, favorites, breakpoints
-  utils/ constants/     API client, sorting, theme
+  components/ui/        building blocks: Screen, Section, Sheet, Tappable, Photo
+  components/dishes/    dish card, grid, suggestions
+  components/Modals/    dish, statistics, settings, log in
+  hooks/                data loading, auth, cart, favorites, animations
+  utils/ constants/     API client, filters, statistics, theme
+  assets/fonts/         Yanone Kaffeesatz and Onest (SIL Open Font License)
+docs/screenshots/       pictures for this page
 ```
 
 ## API overview

@@ -3,6 +3,15 @@ import { Dish } from '@/interfaces/Dish';
 type SortField = 'calories' | 'time' | 'created';
 export type SortOption = `${SortField}_${'asc' | 'desc'}`;
 
+export const SORT_LABELS: Record<SortOption, string> = {
+  created_desc: 'Newest first',
+  created_asc: 'Oldest first',
+  time_asc: 'Quickest first',
+  time_desc: 'Longest first',
+  calories_asc: 'Lightest first',
+  calories_desc: 'Richest first',
+};
+
 const sortValue: Record<SortField, (dish: Dish) => number> = {
   calories: dish => dish.calories,
   time: dish => dish.preparation_time,

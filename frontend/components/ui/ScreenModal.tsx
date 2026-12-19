@@ -7,24 +7,23 @@ import { ModalProps } from '@/interfaces/ModalProps';
 
 interface Props extends ModalProps {
   title: string;
-  left?: React.ReactNode;
+  actions?: React.ReactNode;
 }
 
 export default function ScreenModal({
   visible,
   onClose,
   title,
-  left,
+  actions,
   children,
 }: React.PropsWithChildren<Props>) {
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <Screen>
-        <ScreenHeader
-          title={title}
-          left={left}
-          right={<IconButton icon="close" label="Close" onPress={onClose} />}
-        />
+        <ScreenHeader title={title}>
+          {actions}
+          <IconButton icon="close" label="Close" onPress={onClose} />
+        </ScreenHeader>
         {children}
       </Screen>
     </Modal>

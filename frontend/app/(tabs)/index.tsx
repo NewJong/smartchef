@@ -1,128 +1,129 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import CategorySelectorButtons from '@/components/Buttons/CategorySelectorButtons';
-import ViewAllButton from '@/components/Buttons/ViewAllButton';
-import DishFeaturedCard from '@/components/dishes/DishFeaturedCard';
-import DishGridCard from '@/components/dishes/DishGridCard';
-import CartModal from '@/components/Modals/CartModal';
-import { ThemedText } from '@/components/ThemedText';
+import { useRouter } from 'expo-router';
+import CategoryMenu from '@/components/CategoryMenu';
+import DishGrid, { DishGridSkeleton } from '@/components/dishes/DishGrid';
+import HeroDish, { useHeroHeight } from '@/components/HeroDish';
+import TimeDial, { ANY_TIME } from '@/components/TimeDial';
+import Appear from '@/components/ui/Appear';
 import Content from '@/components/ui/Content';
-import IconButton from '@/components/ui/IconButton';
 import Screen from '@/components/ui/Screen';
+import ScreenHeader from '@/components/ui/ScreenHeader';
 import Section from '@/components/ui/Section';
-import Shelf from '@/components/ui/Shelf';
+import Skeleton from '@/components/ui/Skeleton';
 import StatusMessage from '@/components/ui/StatusMessage';
-import { useAuth } from '@/hooks/useAuth';
-import { useCategoryFilter } from '@/hooks/useCategoryFilter';
+import TextLink from '@/components/ui/TextLink';
 import { useDishes } from '@/hooks/useDishes';
 import { useDishModal } from '@/hooks/useDishModal';
-import { sortDishes } from '@/utils/sortDishes';
+import { useResponsive } from '@/hooks/useResponsive';
+import {
+  filterDishes,
+  getCategories,
+  getMeal,
+  inCategories,
+} from '@/utils/dishes';
 
-const getGreeting = (hour: number) => {
-  if (hour >= 5 && hour < 12) return 'Good Morning';
-  if (hour >= 12 && hour < 18) return 'Good Afternoon';
-  return 'Good Evening';
-};
+const QUICK_COUNT = { phone: 6, tablet: 6, desktop: 10 };
+
+const dayNumber = () => Math.floor(Date.now() / 86_400_000);
 
 export default function HomeScreen() {
-  const { user } = useAuth();
+  const router = useRouter();
+  const { isPhone, select } = useResponsive();
+  const heroHeight = useHeroHeight();
   const { dishes, loading, error } = useDishes();
-  const { filtered, categoryProps } = useCategoryFilter(dishes, {
-    withAll: false,
-    initial: 'Dessert',
-  });
   const { openDish, dishModal } = useDishModal();
-  const [cartVisible, setCartVisible] = useState(false);
-  const greeting = getGreeting(new Date().getHours());
+  const [meal] = useState(() => getMeal(new Date().getHours()));
+  const [ideaIndex, setIdeaIndex] = useState(dayNumber);
+  const [minutes, setMinutes] = useState(30);
+
+  const ideas = useMemo(() => {
+    const suitable = inCategories(dishes, meal.categories);
+    return suitable.length > 0 ? suitable : dishes;
+  }, [dishes, meal]);
+  const categories = useMemo(() => getCategories(dishes), [dishes]);
+
+  const idea = ideas[ideaIndex % ideas.length];
+  const maxTime = minutes === ANY_TIME ? undefined : minutes;
+  const quickDishes = filterDishes(dishes, { maxTime });
+  const count = select(QUICK_COUNT);
 
   return (
     <Screen>
       <ScrollView showsVerticalScrollIndicator={false}>
-        <Content>
-          <View style={styles.header}>
-            <View style={styles.greeting}>
-              <Ionicons
-                name={
-                  greeting === 'Good Evening' ? 'moon-outline' : 'sunny-outline'
-                }
-                size={28}
-                color="#4d8194"
-              />
-              <ThemedText>{greeting}</ThemedText>
-            </View>
-            <IconButton
-              icon="cart-outline"
-              label="Open cart"
-              onPress={() => setCartVisible(true)}
-            />
-          </View>
-          {user && <ThemedText type="subtitle">{user.user_name}</ThemedText>}
+        <ScreenHeader title={meal.question} />
+        {error && <StatusMessage text={error} />}
 
-          {dishes.length === 0 ? (
-            <StatusMessage loading={loading} text={error} />
+        <Content style={isPhone && styles.edgeToEdge}>
+          {idea ? (
+            <HeroDish
+              item={idea}
+              onOpen={() => openDish(idea)}
+              onNext={() => setIdeaIndex(ideaIndex + 1)}
+            />
           ) : (
-            <View style={styles.sections}>
-              <Section title="Featured">
-                <Shelf
-                  items={dishes}
-                  columns={{ tablet: 2, desktop: 3 }}
-                  rows={2}
-                  phoneCardWidth={310}
-                  renderItem={item => (
-                    <DishFeaturedCard
-                      key={item.dish.id}
-                      item={item}
-                      onPress={() => openDish(item)}
-                    />
-                  )}
-                />
-              </Section>
-              <Section title="Category" action={<ViewAllButton />}>
-                <CategorySelectorButtons {...categoryProps} />
-              </Section>
-              <Section
-                title="New Dishes"
-                action={<ViewAllButton sort="created_desc" />}
-              >
-                <Shelf
-                  items={sortDishes(filtered, 'created_desc')}
-                  columns={{ tablet: 3, desktop: 5 }}
-                  rows={2}
-                  phoneCardWidth={220}
-                  renderItem={item => (
-                    <DishGridCard
-                      key={item.dish.id}
-                      item={item}
-                      onPress={() => openDish(item)}
-                    />
-                  )}
-                />
-              </Section>
-            </View>
+            loading && <Skeleton style={{ height: heroHeight }} />
           )}
         </Content>
-      </ScrollView>
 
-      <CartModal visible={cartVisible} onClose={() => setCartVisible(false)} />
+        <Content style={styles.sections}>
+          <Section
+            title={maxTime ? `Ready in ${maxTime} minutes` : 'Take your time'}
+            action={
+              <TextLink
+                title={`See all ${quickDishes.length || ''}`.trim()}
+                onPress={() =>
+                  router.navigate({
+                    pathname: '/search',
+                    params: { time: maxTime ?? '', category: '', sort: '' },
+                  })
+                }
+              />
+            }
+          >
+            <TimeDial value={minutes} onChange={setMinutes} />
+            {loading ? (
+              <DishGridSkeleton count={count} />
+            ) : (
+              <Appear key={minutes}>
+                <DishGrid
+                  items={quickDishes.slice(0, count)}
+                  onPress={openDish}
+                />
+              </Appear>
+            )}
+          </Section>
+
+          {categories.length > 0 && (
+            <Section title="Or pick from the menu">
+              <CategoryMenu
+                categories={categories}
+                onSelect={category =>
+                  router.navigate({
+                    pathname: '/search',
+                    params: { category, time: '', sort: '' },
+                  })
+                }
+              />
+            </Section>
+          )}
+        </Content>
+        <View style={styles.end} />
+      </ScrollView>
       {dishModal}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 4,
-  },
-  greeting: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  edgeToEdge: {
+    paddingHorizontal: 0,
   },
   sections: {
-    marginTop: 16,
+    gap: 36,
+    paddingTop: 28,
+  },
+  end: {
+    height: 32,
   },
 });

@@ -1,9 +1,9 @@
 import React from 'react';
-import DishGridCard from '@/components/dishes/DishGridCard';
+import DishCard from '@/components/dishes/DishCard';
 import Grid from '@/components/ui/Grid';
+import Skeleton from '@/components/ui/Skeleton';
+import { DISH_COLUMNS } from '@/constants/layout';
 import { DishWithIngredients } from '@/interfaces/DishWithIngredients';
-
-const COLUMNS = { phone: 2, tablet: 3, desktop: 5 };
 
 interface Props<T> {
   items: T[];
@@ -19,14 +19,24 @@ export default function DishGrid<T extends DishWithIngredients>({
   onLongPress,
 }: Props<T>) {
   return (
-    <Grid columns={COLUMNS}>
+    <Grid columns={DISH_COLUMNS}>
       {items.map(item => (
-        <DishGridCard
+        <DishCard
           key={getKey(item)}
           item={item}
           onPress={() => onPress(item)}
           onLongPress={onLongPress && (() => onLongPress(item))}
         />
+      ))}
+    </Grid>
+  );
+}
+
+export function DishGridSkeleton({ count }: { count: number }) {
+  return (
+    <Grid columns={DISH_COLUMNS}>
+      {Array.from({ length: count }, (_, index) => (
+        <Skeleton key={index} style={{ aspectRatio: 0.8 }} />
       ))}
     </Grid>
   );

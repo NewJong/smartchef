@@ -1,59 +1,45 @@
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 import CategorySelectorButtons from '@/components/Buttons/CategorySelectorButtons';
 
-describe('CategorySelectorButtonsButtons Component', () => {
-  const categories = ['All', 'Breakfast', 'Lunch', 'Dinner'];
-  let selectedCategory: string;
-  const setSelectedCategory = jest.fn((category: string) => {
-    selectedCategory = category;
-  });
+const categories = [
+  { key: 'lunch', label: 'Lunch', count: 4 },
+  { key: 'dessert', label: 'Dessert', count: 2 },
+];
 
-  beforeEach(() => {
-    selectedCategory = 'All';
-    setSelectedCategory.mockClear();
-  });
+describe('CategorySelectorButtons', () => {
+  const onSelect = jest.fn();
 
-  it('renders all categories as buttons', () => {
-    const { getByText } = render(
+  const renderButtons = (selected?: string) =>
+    render(
       <CategorySelectorButtons
         categories={categories}
-        selectedCategory={selectedCategory}
-        setSelectedCategory={setSelectedCategory}
+        selected={selected}
+        onSelect={onSelect}
       />,
     );
 
-    categories.forEach(category => {
-      expect(getByText(category)).toBeTruthy();
-    });
+  beforeEach(() => onSelect.mockClear());
+
+  it('puts "All" before the categories', () => {
+    const { getAllByRole } = renderButtons();
+    const labels = getAllByRole('radio').map(
+      button => button.findByType('Text' as never).props.children,
+    );
+    expect(labels).toEqual(['All', 'Lunch', 'Dessert']);
   });
 
-  it('highlights the selected category', () => {
-    const { getByText } = render(
-      <CategorySelectorButtons
-        categories={categories}
-        selectedCategory="Lunch"
-        setSelectedCategory={setSelectedCategory}
-      />,
-    );
-    const selectedButton = getByText('Lunch');
-    expect(selectedButton.props.style).toEqual(
-      expect.arrayContaining([expect.objectContaining({ color: 'white' })]),
-    );
+  it('marks only the selected category', () => {
+    const { getByRole } = renderButtons('lunch');
+    expect(getByRole('radio', { name: 'Lunch', checked: true })).toBeTruthy();
+    expect(getByRole('radio', { name: 'All', checked: false })).toBeTruthy();
   });
 
-  it('calls setSelectedCategory on button press', () => {
-    const { getByText } = render(
-      <CategorySelectorButtons
-        categories={categories}
-        selectedCategory={selectedCategory}
-        setSelectedCategory={setSelectedCategory}
-      />,
-    );
-    const button = getByText('Dinner');
-
-    fireEvent.press(button);
-
-    expect(setSelectedCategory).toHaveBeenCalledWith('Dinner');
+  it('selects a category and clears it with "All"', () => {
+    const { getByText } = renderButtons('lunch');
+    fireEvent.press(getByText('Dessert'));
+    expect(onSelect).toHaveBeenLastCalledWith('dessert');
+    fireEvent.press(getByText('All'));
+    expect(onSelect).toHaveBeenLastCalledWith(undefined);
   });
 });
