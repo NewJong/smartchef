@@ -24,10 +24,13 @@ A mobile cooking assistant: a catalog of dishes with ingredients, favorite recip
 
 ## Versions
 
-| Version | Written | What it is |
+| Version | Written | What is in it |
 |---|---|---|
-| [v1.0.0](https://github.com/NewJong/smartchef/tree/v1.0.0) | spring 2025 | The original app, written by hand |
-| [v2.0.0](https://github.com/NewJong/smartchef/tree/v2.0.0) | December 2026 | Current version: refactored backend, new design, responsive layout, animations |
+| [v2.0.0](https://github.com/NewJong/smartchef/tree/v2.0.0) | December 2026 | Current version: new design, animations, AI recipes first in the cart |
+| [v1.0.3](https://github.com/NewJong/smartchef/tree/v1.0.3) | December 2026 | Shared components, responsive layout for phones, tablets and desktops |
+| [v1.0.2](https://github.com/NewJong/smartchef/tree/v1.0.2) | December 2026 | Refactored backend, stricter access checks, faster ingredient queries |
+| [v1.0.1](https://github.com/NewJong/smartchef/tree/v1.0.1) | December 2026 | Mobile layout and statistics fixes, images served separately from the dish list |
+| [v1.0.0](https://github.com/NewJong/smartchef/tree/v1.0.0) | spring 2025 | The original app, written by a team |
 
 Every version is also on the [releases page](https://github.com/NewJong/smartchef/releases) with its source code as an archive.
 
